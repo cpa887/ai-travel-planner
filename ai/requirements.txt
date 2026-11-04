@@ -1,0 +1,11 @@
+# HTTP 接口框架
+fastapi==0.159.1
+
+# 启动 FastAPI 服务的 ASGI 服务器
+uvicorn==0.54.0
+
+# 校验需求识别结果和行程草稿
+pydantic==2.14.1
+
+# 调用 ModelScope 的 HTTP 客户端
+httpx==0.28.1

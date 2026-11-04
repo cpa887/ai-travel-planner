@@ -1,0 +1,553 @@
+:root {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: #17382e;
+  background: #f9fcf9;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+
+  /* 主蓝色板（管理员与用户相关页面统一使用） */
+  --color-primary: #1677ff;
+  --color-primary-hover: #4096ff;
+  --color-primary-active: #0958d9;
+  --color-primary-soft: #e6f4ff;
+  --color-primary-soft-hover: #bae0ff;
+  --color-primary-border: #91caff;
+  --color-primary-ring: rgb(22 119 255 / 10%);
+  --color-primary-shadow: rgb(22 119 255 / 8%);
+  --color-primary-shadow-strong: rgb(22 119 255 / 20%);
+
+  /* 危险红色板（删除按钮、错误提示、禁用状态统一使用） */
+  --color-danger: #c0392b;
+  --color-danger-soft: #fff0ed;
+  --color-danger-soft-hover: #fceeea;
+  --color-danger-shadow-strong: rgb(192 57 43 / 18%);
+
+  /* 品牌绿色板（前台页面与后台导航、面板等框架样式统一使用） */
+  --color-accent: #0a7c68;
+  --color-accent-hover: #0a937a;
+  --color-accent-active: #08614f;
+  --color-accent-soft: #e5f5ef;
+  --color-accent-border: #dcebe5;
+  --color-accent-border-strong: #b9d3c8;
+  --color-accent-ring: rgb(10 124 104 / 10%);
+  --color-accent-text: #34584c;
+  --color-accent-text-muted: #58736b;
+
+  /* 成功状态（操作成功提示统一使用） */
+  --color-success: #13734f;
+  --color-success-shadow-strong: rgb(19 115 79 / 20%);
+
+  /* 中性灰色板（正文、表单标签、次要文字、边框与浅灰底统一引用） */
+  --color-text: #1b2b3d;
+  --color-text-secondary: #4b5a70;
+  --color-text-muted: #667085;
+  --color-text-faint: #98a2b3;
+  --color-border: #dfe7f0;
+  --color-border-strong: #cbd5e1;
+  --color-surface-soft: #f8fafc;
+
+  /* 字号体系（全站标题、正文与辅助文字统一引用，页面不得硬编码字号） */
+  --font-size-display: clamp(2rem, 5vw, 3rem);
+  --font-size-title: 2rem;
+  --font-size-subtitle: 1.375rem;
+  --font-size-body: 1rem;
+  --font-size-small: 0.875rem;
+  --font-size-xs: 0.8rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+/* 公共按钮：主按钮（蓝底白字）与次按钮（浅蓝底蓝字） */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.7rem 1rem;
+  /* 与首页按钮保持相同的边框宽度和圆角。 */
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  font: inherit;
+  /* 操作按钮保持清晰，避免比标题更抢眼。 */
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* 主按钮：蓝底白字。 */
+.btn-primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  border-color: var(--color-primary-active);
+  background: var(--color-primary-active);
+}
+
+/* 次按钮：浅蓝底蓝字。 */
+.btn-secondary {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--color-primary-soft-hover);
+}
+
+.btn-secondary:active:not(:disabled) {
+  background: var(--color-primary-border);
+}
+
+/* 品牌绿主按钮：绿底白字（前台门户页面使用）。 */
+.btn-accent {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.btn-accent:hover:not(:disabled) {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
+}
+
+.btn-accent:active:not(:disabled) {
+  border-color: var(--color-accent-active);
+  background: var(--color-accent-active);
+}
+
+/* 品牌绿次按钮：浅绿底深绿字。 */
+.btn-accent-secondary {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.btn-accent-secondary:hover:not(:disabled) {
+  border-color: var(--color-accent-border-strong);
+  background: var(--color-accent-border);
+}
+
+.btn-accent-secondary:active:not(:disabled) {
+  border-color: var(--color-accent-border-strong);
+  background: var(--color-accent-border-strong);
+}
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-accent:focus-visible,
+.btn-accent-secondary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.btn-accent:focus-visible,
+.btn-accent-secondary:focus-visible {
+  outline-color: var(--color-accent);
+}
+
+/* 危险按钮：浅红底红字 */
+.btn-danger {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--color-danger-soft-hover);
+}
+
+.btn-danger:active:not(:disabled) {
+  background: var(--color-danger-soft-hover);
+}
+
+.btn-danger:focus-visible {
+  outline: 2px solid var(--color-danger);
+  outline-offset: 3px;
+}
+
+/* 共用确认弹窗 */
+.app-confirm {
+  width: min(420px, calc(100vw - 32px));
+  border-radius: 12px;
+
+  /* 确认按钮略微贴合项目蓝色 */
+  --el-color-primary: var(--color-primary);
+  --el-color-primary-light-3: var(--color-primary-hover);
+  --el-color-primary-dark-2: var(--color-primary-active);
+}
+
+.app-confirm .el-message-box__message {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+/* 页面骨架：内容容器（管理端宽版为默认，门户窄版加 page--narrow） */
+.page {
+  width: min(100% - 3rem, 1100px);
+  margin: 0 auto;
+  padding: 2rem 0;
+}
+
+.page--narrow {
+  width: min(100% - 3rem, 900px);
+  padding: 3rem 0;
+}
+
+/* 页面顶部导航：绿色链接（ProfileView 的两端对齐导航不使用此类） */
+.page-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+/* 与首页一致：默认简洁，交互时再强调链接。 */
+.page-navigation a {
+  color: var(--color-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.page-navigation a:hover,
+.page-navigation a:focus-visible {
+  text-decoration: underline;
+}
+
+.page-navigation a:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/* 页面头部：三列 grid 布局（1fr auto 1fr）实现标题居中，左右分置返回按钮与操作按钮。
+   AdminUsersView 的左对齐标题块（.page-intro）不使用此类。 */
+.page-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.page-header .page-heading {
+  text-align: center;
+}
+
+.page-header h1 {
+  margin: 0 0 0.5rem;
+}
+
+.page-header p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.page-header .back-button {
+  justify-self: start;
+}
+
+.page-header .header-end {
+  justify-self: end;
+}
+
+/* 小屏幕：标题独占一行，返回与操作按钮放下一行两侧。 */
+@media (max-width: 600px) {
+  .page-header {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .page-header .page-heading {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .page-header .back-button,
+  .page-header .header-end {
+    grid-row: 2;
+  }
+}
+
+/* 表格横向滚动容器 */
+.table-wrapper {
+  overflow-x: auto;
+}
+
+/* 管理端单行搜索条（名称/关键词筛选） */
+.filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.filter-form input {
+  flex: 1;
+  min-width: 160px;
+  padding: 0.65rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.6rem;
+  font: inherit;
+}
+
+.filter-form input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-ring);
+}
+
+/* 表单必填标记：红色星号，跟在必填项文字后（无标记即选填） */
+.required-mark {
+  color: var(--color-danger);
+  margin-left: 0.15rem;
+}
+
+/* 状态文字：蓝色表示上架/启用，红色表示下架/禁用（管理端列表页通用）。 */
+.status-on,
+.status-off {
+  font-weight: 700;
+}
+
+.status-on {
+  color: var(--color-primary);
+}
+
+.status-off {
+  color: var(--color-danger);
+}
+
+/* 错误提示文字（各页面通用）。 */
+.error {
+  color: var(--color-danger);
+}
+
+/* 块状错误提示：浅红底 + 红字，页面内联展示（各页面通用）。 */
+.error-message {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+/* 管理页标题：与首页保持相同的字号层级。 */
+.admin-page > h1 {
+  margin: 1rem 0 2rem;
+  font-size: var(--font-size-title);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* 列表、新增和编辑面板：白底卡片容器（景点/分类/标签管理共用）。 */
+.admin-page .panel {
+  margin: 1.5rem 0;
+  padding: 1.5rem;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 1rem;
+  background: #fff;
+}
+
+/* 列表、新增和编辑面板的标题。 */
+.admin-page .panel > h2 {
+  margin: 0 0 1.25rem;
+  font-size: var(--font-size-subtitle);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* 表单标签作为辅助说明，避免与标题争夺注意力。 */
+.admin-page .panel label {
+  color: var(--color-accent-text);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+}
+
+/* 管理页控件：统一字体、边框和圆角，布局仍由各页面控制。 */
+.admin-page .panel input,
+.admin-page .panel select,
+.admin-page .panel textarea {
+  min-width: 0;
+  padding: 0.7rem;
+  /* 三个管理页的表单边框统一使用浅蓝色。 */
+  border: 1px solid var(--color-primary-border);
+  border-radius: 0.5rem;
+  background: #fff;
+  color: var(--color-accent-text);
+  font-family: inherit;
+  font-size: var(--font-size-body);
+  font-weight: 400;
+  line-height: 1.5;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+/* 管理页使用蓝色交互提示，尺寸与首页保持一致。 */
+.admin-page .panel input:focus,
+.admin-page .panel select:focus,
+.admin-page .panel textarea:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+  border-color: var(--color-primary);
+  box-shadow: none;
+}
+
+/* 提示文字保持次要层级。 */
+.admin-page .panel input::placeholder,
+.admin-page .panel textarea::placeholder {
+  color: var(--color-accent-text-muted);
+  opacity: 1;
+}
+
+/* 包括被 fieldset 统一禁用的控件。 */
+.admin-page .panel input:disabled,
+.admin-page .panel select:disabled,
+.admin-page .panel textarea:disabled {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text-muted);
+  cursor: not-allowed;
+}
+
+/* 多行文本框统一最小高度，并保持纵向可拖拽调整。 */
+.admin-page .panel textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+/* 管理页数据表格：统一单元格间距、底边框与居中，min-width、列宽等差异由各页面覆盖。 */
+.admin-page table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.admin-page th,
+.admin-page td {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--color-accent-border);
+  text-align: center;
+}
+
+.admin-page td {
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+/* 操作列：按钮横排居中，不换行。 */
+.admin-page td.actions {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+/* 管理页表单底部的操作按钮区（居中排列）。 */
+.admin-page .form-actions {
+  display: flex;
+  justify-content: center;
+  gap: 2.4rem;
+}
+
+/* 标签/分类管理共用：窄版表单与固定列宽表格（景点管理表单为 flex 布局、列宽不同，不使用）。 */
+.admin-page .entity-form {
+  display: grid;
+  gap: 1rem;
+  max-width: 650px;
+}
+
+.admin-page .entity-form label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.admin-page .entity-table {
+  min-width: 600px;
+}
+
+.admin-page .entity-table th:first-child {
+  width: 180px;
+}
+
+.admin-page .entity-table th:last-child {
+  width: 170px;
+}
+
+/* 管理端三个列表页的分页间距一致，统一在此设置。 */
+.admin-page .pagination-bar {
+  margin-top: 1.5rem;
+}
+
+/* 登录/注册页：窄卡片表单，LoginView 与 RegisterView 共用。 */
+.auth-page {
+  width: min(100% - 3rem, 480px);
+  margin: 0 auto;
+  padding: 4rem 0;
+}
+
+.auth-page .auth-card {
+  padding: 2rem;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.auth-page .auth-card > a {
+  color: var(--color-accent);
+}
+
+.auth-page h1 {
+  margin-bottom: 0.5rem;
+}
+
+.auth-page form {
+  display: grid;
+  gap: 1rem;
+  margin: 2rem 0 1rem;
+}
+
+.auth-page label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 500;
+}
+
+.auth-page input {
+  padding: 0.75rem;
+  border: 1px solid var(--color-accent-border-strong);
+  border-radius: 0.5rem;
+  font: inherit;
+}
+
+/* 聚焦时绿色描边加柔和绿色光晕，替换浏览器默认的蓝色边框。 */
+.auth-page input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-ring);
+}
+
+.auth-page .error {
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .admin-page > h1 {
+    font-size: 1.75rem;
+  }
+}

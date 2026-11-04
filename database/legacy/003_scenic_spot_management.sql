@@ -1,0 +1,18 @@
+USE travel;
+
+ALTER TABLE scenic_spot
+    ADD COLUMN IF NOT EXISTS address VARCHAR(255) NULL COMMENT '景点地址',
+    ADD COLUMN IF NOT EXISTS detail TEXT NULL COMMENT '详细描述',
+    ADD COLUMN IF NOT EXISTS opening_hours VARCHAR(255) NULL COMMENT '开放时间',
+    ADD COLUMN IF NOT EXISTS suggested_minutes INT NULL COMMENT '推荐游玩时长，单位分钟',
+    ADD COLUMN IF NOT EXISTS cover_image_url VARCHAR(500) NULL COMMENT '封面图片地址',
+    ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'ON_SALE' COMMENT '景点状态：ON_SALE、OFF_SALE',
+    ADD COLUMN IF NOT EXISTS view_count BIGINT NOT NULL DEFAULT 0 COMMENT '浏览量';
+
+UPDATE scenic_spot
+SET status = 'ON_SALE'
+WHERE status IS NULL OR status = '';
+
+UPDATE scenic_spot
+SET view_count = 0
+WHERE view_count IS NULL;
