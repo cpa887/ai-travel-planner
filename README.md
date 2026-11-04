@@ -32,14 +32,14 @@
 ### AI 与 SSE
 
 1. 前端使用携带 JWT 的 fetch，向 POST /api/ai/conversations/{conversationId}/messages/stream 提交消息并读取 SSE。
-2. Spring MVC 使用 SseEmitter 发送开始、处理阶段及心跳事件，复用现有对话业务服务。
+2. Spring MVC 使用 SseEmitter 发送开始、处理阶段及心跳事件，调用对话业务服务。
 3. Python 调用 ModelScope，解析完整模型输出并通过 Pydantic 校验。
 4. Java 执行景点、结构、版本及上下架二次校验，成功后原子更新 Redis 上下文。
 5. 已验证的回复通过 delta 分段展示，complete 携带最新版本和草稿状态；前端再读取完整对话同步页面。
 
-这不是模型原始 Token 直通。前端不接收模型思考过程、原始 JSON 或内部密钥。生成或修改失败时保留旧草稿；断线后不自动重发消息，应先重新读取对话。后端已保存的结果可在刷新后恢复。
+回复在完整结果校验通过后分段展示。生成或修改失败时保留旧草稿；断线后不自动重发消息，应先重新读取对话。后端已保存的结果可在刷新后恢复。
 
-普通 JSON 接口采用 Result<T> 并保留真实 HTTP 状态；SSE 使用独立事件协议。发送聊天消息使用 SSE，新建、读取对话及草稿操作使用普通 JSON 接口。
+普通 JSON 接口采用 `Result<T>` 并保留真实 HTTP 状态；SSE 使用独立事件协议。发送聊天消息使用 SSE，新建、读取对话及草稿操作使用普通 JSON 接口。
 
 ## 架构与技术栈
 
@@ -55,7 +55,7 @@ Spring Boot / Spring MVC / Spring Security + JWT / MyBatis-Plus
         └── ModelScope：兼容 OpenAI 格式的模型接口
 ~~~
 
-浏览器只向 Java 后端提交业务请求，不直接调用 Python 或持有模型密钥。Python 不直接读写业务数据库和 Redis。项目未引入 WebFlux、Agent 框架或向量数据库。
+浏览器只向 Java 后端提交业务请求，不直接调用 Python 或持有模型密钥。Python 不直接读写业务数据库和 Redis。
 
 ## 项目目录
 
