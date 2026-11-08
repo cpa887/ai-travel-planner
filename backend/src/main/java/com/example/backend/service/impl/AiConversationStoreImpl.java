@@ -53,10 +53,6 @@ public class AiConversationStoreImpl implements AiConversationStore {
     }
   }
 
-  /**
-   * 保存完整上下文，同时设置过期时间。
-   * 调用方必须先完成需求和草稿校验。
-   */
   @Override
   public void save(AiConversationContext context) {    // 先完成序列化；转换失败时，不会覆盖 Redis 中的旧内容。
     String json = jsonMapper.writeValueAsString(context);
@@ -100,16 +96,13 @@ public class AiConversationStoreImpl implements AiConversationStore {
 
   @Override
   public void delete(Long userId, String conversationId) {
-    // 只删除当前用户对应的 Key，不影响其他用户的对话。
-    redisTemplate.delete(buildKey(userId, conversationId));
+    redisTemplate.delete(buildKey(userId, conversationId));    // 只删除当前用户对应的 Key，不影响其他用户的对话。
   }
 
   @Override
-  // 分批删除用户对话；不保证与并发新建对话原子执行。
   public void deleteAllForUser(Long userId) {
     Objects.requireNonNull(userId, "用户 ID 不能为空");
-    // 尾部冒号隔离用户 1 和用户 10；SCAN 避免一次 KEYS 阻塞 Redis。
-    String prefix = "travel:ai:conversation:" + userId + ":";
+    String prefix = "travel:ai:conversation:" + userId + ":";    // 尾部冒号隔离用户 1 和用户 10；SCAN 避免一次 KEYS 阻塞 Redis。
     var options = ScanOptions.scanOptions().match(prefix + "*").count(100).build();
     List<String> batch = new ArrayList<>(100);
     try (var cursor = redisTemplate.scan(options)) {
@@ -131,11 +124,7 @@ public class AiConversationStoreImpl implements AiConversationStore {
   }
 
   @Override
-  // 比较完整旧 JSON 后原子替换并续期；旧值变化、删除或过期时返回 409。
-  public void replace(
-    AiConversationContext previous,
-    AiConversationContext updated
-  ) {
+  public void replace(AiConversationContext previous, AiConversationContext updated) {
     // 更新不能改变对话身份或所属用户。
     if (!Objects.equals(previous.userId(), updated.userId())
       || !Objects.equals(previous.conversationId(), updated.conversationId())) {
@@ -145,7 +134,7 @@ public class AiConversationStoreImpl implements AiConversationStore {
     String previousJson = jsonMapper.writeValueAsString(previous);
     String updatedJson = jsonMapper.writeValueAsString(updated);
 
-    // KEYS[1] 对应下面的唯一 Key；三个 ARGV 依次是旧 JSON、新 JSON、有效期毫秒数。
+    // KEYS[1] 对应下面的唯一 Key；三个 ARGV 依次旧 JSON、新 JSON、有效期毫秒数。
     // 比较与写入放在同一段 Lua 中执行，避免两个请求都读到旧值后互相覆盖。
     // previous 必须保留读取时的内容；提前修改它会导致比较的基准失真。
     Long result = redisTemplate.execute(
@@ -165,7 +154,6 @@ public class AiConversationStoreImpl implements AiConversationStore {
   }
 
   private String buildKey(Long userId, String conversationId) {
-    // 同时包含用户 ID 和对话 ID，隔离不同用户的上下文。
-    return "travel:ai:conversation:" + userId + ":" + conversationId;
+    return "travel:ai:conversation:" + userId + ":" + conversationId;    // 同时包含用户 ID 和对话 ID，隔离不同用户的上下文。
   }
 }

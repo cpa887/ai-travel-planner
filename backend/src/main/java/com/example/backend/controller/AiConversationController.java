@@ -52,12 +52,10 @@ public class AiConversationController {
     produces = MediaType.TEXT_EVENT_STREAM_VALUE
   )
   public ResponseEntity<SseEmitter> streamMessage(
-    // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
     @PathVariable UUID conversationId,
     @Valid @RequestBody AiConversationMessageRequest request,
     Authentication authentication
   ) {
-    // 身份来自 JWT；消息正文继续复用原 DTO 的校验规则。
     SseEmitter emitter = conversationStreamService.stream(
       authentication.getName(),
       conversationId.toString(),
@@ -66,10 +64,8 @@ public class AiConversationController {
 
     return ResponseEntity.ok()
       .contentType(MediaType.TEXT_EVENT_STREAM)
-      // 对话内容不缓存，并要求中间代理不要转换响应。
-      .header("Cache-Control", "no-store, no-transform")
-      // 告知支持该响应头的 Nginx 关闭缓冲。
-      .header("X-Accel-Buffering", "no")
+      .header("Cache-Control", "no-store, no-transform")      // 对话内容不缓存，并要求中间代理不要转换响应。
+      .header("X-Accel-Buffering", "no")      // 告知支持该响应头的 Nginx 关闭缓冲。
       .body(emitter);
   }
 
@@ -98,12 +94,30 @@ public class AiConversationController {
     @Valid @RequestBody AiDraftUpdateRequest request,
     Authentication authentication
   ) {
-    // 用户身份取自登录凭证，不接受前端指定用户。
     return Result.success(
       conversationService.updateDraft(
         authentication.getName(),
         conversationId.toString(),
         request
+      )
+    );
+  }
+
+  /**
+   * 只删除当前草稿，保留聊天消息和已识别需求。
+   * 返回删除后的对话状态，draft 为 null。
+   */
+  @DeleteMapping("/{conversationId}/draft")
+  public Result<AiConversationVO> deleteDraft(
+    @PathVariable UUID conversationId,
+    @Valid @RequestBody AiDraftDeleteRequest request,
+    Authentication authentication
+  ) {
+    return Result.success(
+      conversationService.deleteDraft(
+        authentication.getName(),
+        conversationId.toString(),
+        request.updatedAt()
       )
     );
   }
@@ -123,23 +137,4 @@ public class AiConversationController {
     return Result.success();
   }
 
-  /**
-   * 只删除当前草稿，保留聊天消息和已识别需求。
-   * 返回删除后的对话状态，draft 为 null。
-   */
-  @DeleteMapping("/{conversationId}/draft")
-  public Result<AiConversationVO> deleteDraft(
-    // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
-    @PathVariable UUID conversationId,
-    @Valid @RequestBody AiDraftDeleteRequest request,
-    Authentication authentication
-  ) {
-    return Result.success(
-      conversationService.deleteDraft(
-        authentication.getName(),
-        conversationId.toString(),
-        request.updatedAt()
-      )
-    );
-  }
 }

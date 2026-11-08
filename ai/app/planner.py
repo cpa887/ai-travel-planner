@@ -50,10 +50,7 @@ def parse_analysis(content: str) -> AnalyzeConversationResponse:
       ) from None
 
 
-def validate_analysis(
-  result: AnalyzeConversationResponse,
-  request: AnalyzeConversationRequest,
-) -> None:
+def validate_analysis(result: AnalyzeConversationResponse, request: AnalyzeConversationRequest) -> None:
   """检查缺失字段、动作和当前草稿是否一致。"""
   requirement_fields = (
     "destination",
@@ -187,19 +184,18 @@ async def generate_plan(request: GeneratePlanRequest) -> TravelPlanDraft:
     return draft
 
 
-async def analyze_conversation(
-  request: AnalyzeConversationRequest,
-) -> AnalyzeConversationResponse:
+async def analyze_conversation(request: AnalyzeConversationRequest) -> AnalyzeConversationResponse:
   """识别本轮需求并校验结果，不生成草稿、不保存上下文。"""
 
   # 固定规则与 Java 提供的对话数据分开组装。
   messages = build_analysis_messages(request)
 
-  # 复用现有模型配置、超时处理和正式回答提取逻辑。
+  # 模型配置、超时处理和正式回答提取逻辑。
   content = await generate_text(messages)
 
   # 先检查 JSON 和字段格式，再检查业务关系。
   result = parse_analysis(content)
+
   validate_analysis(result, request)
 
   return result

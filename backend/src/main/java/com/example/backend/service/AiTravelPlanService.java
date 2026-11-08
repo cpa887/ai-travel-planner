@@ -15,13 +15,7 @@ public interface AiTravelPlanService {
   /**
    * 根据完整对话需求生成或修改草稿，不保存旅游计划。
    */
-  AiTravelPlanDraftVO generateForConversation(
-    // 已收集的旅游需求；尚未确定的字段允许为空。
-    AiTravelRequirements requirements,
-    // 本轮用户输入，与已保存的历史消息分开传递。
-    String message,
-    AiPlanClientVO currentDraft
-  );
+  AiTravelPlanDraftVO generateForConversation(AiTravelRequirements requirements, String message, AiPlanClientVO currentDraft);
 
   /**
    * 校验草稿结构、天数和安排顺序，不调用模型、不写入数据。

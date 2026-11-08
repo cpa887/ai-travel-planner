@@ -66,10 +66,7 @@ async def generate(
         raise
 
 
-@app.post(
-    "/internal/conversations/analyze",
-    response_model=AnalyzeConversationResponse,
-)
+@app.post("/internal/conversations/analyze",response_model=AnalyzeConversationResponse)
 async def analyze(
     request: AnalyzeConversationRequest,
     internal_key: Annotated[

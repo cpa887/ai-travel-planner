@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Java 发给 Python AI 服务的内部请求。
+ * Java 发给 Python AI 服务的内部生成旅游计划请求。
  * 由后端组装，不直接接收前端提交的数据。
  */
 public record AiPlanClientRequest(

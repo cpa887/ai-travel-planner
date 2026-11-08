@@ -164,9 +164,7 @@ ANALYZE_SYSTEM_PROMPT = """
 """.strip()
 
 
-def build_analysis_messages(
-    request: AnalyzeConversationRequest,
-) -> list[dict[str, str]]:
+def build_analysis_messages(request: AnalyzeConversationRequest) -> list[dict[str, str]]:
     """固定规则与对话数据分开传递，不将历史内容提升为系统指令。"""
 
     schema = json.dumps(

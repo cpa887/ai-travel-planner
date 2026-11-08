@@ -63,19 +63,7 @@ public class AiConversationServiceImpl implements AiConversationService {
   }
 
   @Override
-  public void delete(String username, String conversationId) {
-    Long userId = userService.getCurrentUserEntity(username).getId();
-    // 即使传入别人的对话 ID，也不会删除别人的 Key。
-    conversationStore.delete(userId, conversationId);
-  }
-
-  @Override
-  public AiConversationVO sendMessage(
-    String username,
-    String conversationId, // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
-    String message,    // 本轮用户输入，与已保存的历史消息分开传递。
-    Consumer<String> progress
-  ) {
+  public AiConversationVO sendMessage(String username, String conversationId, String message, Consumer<String> progress) {
     // 对话业务入口供 SSE 服务调用；只有整轮处理成功才替换 Redis 上下文。
     // 服务层也检查正文，避免内部调用绕过 Controller 校验。
     if (!TextNormalizer.hasEffectiveText(message) || message.length() > 2000) {
@@ -117,7 +105,7 @@ public class AiConversationServiceImpl implements AiConversationService {
           ? toClientDraft(context.draft())
           : null;
 
-        progress.accept("正在查询景点并生成、校验行程草稿");// 新增：在查询景点、生成和校验草稿前通知当前阶段。
+        progress.accept("正在查询景点并生成、校验行程草稿"); // 在查询景点、生成和校验草稿前通知当前阶段。
 
         AiTravelPlanDraftVO draft = aiTravelPlanService.generateForConversation(
           analysis.requirements(),
@@ -158,12 +146,7 @@ public class AiConversationServiceImpl implements AiConversationService {
   }
 
   @Override
-  public AiConversationVO updateDraft(
-    String username,
-    // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
-    String conversationId,
-    AiDraftUpdateRequest request
-  ) {
+  public AiConversationVO updateDraft(String username, String conversationId, AiDraftUpdateRequest request) {
     if (request == null || request.updatedAt() == null) {
       throw new BusinessException(
         HttpStatus.BAD_REQUEST, "保存草稿时必须提供对话更新时间"
@@ -174,7 +157,6 @@ public class AiConversationServiceImpl implements AiConversationService {
 
     // 使用登录用户读取对话，存储层同时检查归属。
     AiConversationContext previous = conversationStore.get(
-      // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
       userId, conversationId
     );
 
@@ -192,8 +174,7 @@ public class AiConversationServiceImpl implements AiConversationService {
     }
 
     // 完成结构、天数、顺序和景点上架检查后，才准备更新上下文。
-    AiTravelPlanDraftVO draft =
-      aiTravelPlanService.prepareEditedDraft(request);
+    AiTravelPlanDraftVO draft = aiTravelPlanService.prepareEditedDraft(request); // 更新草稿
 
     var oldRequirements = previous.requirements();
 
@@ -217,14 +198,12 @@ public class AiConversationServiceImpl implements AiConversationService {
       previous.conversationId(),
       previous.userId(),
       previous.messages(), // 手动保存不新增或删除聊天消息。
-    // 已收集的旅游需求；尚未确定的字段允许为空。
       requirements,
       draft,
-    // 对话版本时间；前端原样回传，用于识别过时的草稿操作。
       updatedAt
     );
 
-    // 复用 Lua 原子比较替换。
+    // Lua 原子比较替换。
     // 校验期间发生聊天更新、删除或过期，也会返回 409。
     conversationStore.replace(previous, updated);
 
@@ -232,11 +211,7 @@ public class AiConversationServiceImpl implements AiConversationService {
   }
 
   @Override
-  public AiConversationVO deleteDraft(
-    String username,
-    String conversationId,
-    Instant expectedUpdatedAt
-  ) {
+  public AiConversationVO deleteDraft(String username, String conversationId, Instant expectedUpdatedAt) {
     if (expectedUpdatedAt == null) {
       throw new BusinessException(
         HttpStatus.BAD_REQUEST, "删除草稿时必须提供对话更新时间"
@@ -283,14 +258,17 @@ public class AiConversationServiceImpl implements AiConversationService {
     return AiConversationVO.from(updated);
   }
 
+  @Override
+  public void delete(String username, String conversationId) {
+    Long userId = userService.getCurrentUserEntity(username).getId();
+    conversationStore.delete(userId, conversationId);
+  }
+
   /**
    * AI 修改安排时，保留用户在编辑页填写的日期。
    * 按“第几天”匹配；新增的天数暂不填写日期，避免自行推算。
    */
-  private AiTravelPlanDraftVO preserveDraftDates(
-    AiTravelPlanDraftVO previous,
-    AiTravelPlanDraftVO generated
-  ) {
+  private AiTravelPlanDraftVO preserveDraftDates(AiTravelPlanDraftVO previous, AiTravelPlanDraftVO generated) {
     if (previous == null) {
       return generated;
     }
@@ -319,7 +297,6 @@ public class AiConversationServiceImpl implements AiConversationService {
       generated.travelDays(),
       generated.budget(),
       generated.description(),
-    // 完整每日安排列表；修改草稿也需要返回完整结构。
       days
     );
   }
@@ -347,7 +324,6 @@ public class AiConversationServiceImpl implements AiConversationService {
         return new AiPlanClientVO.Day(
           day.dayNumber(),
           day.description(),
-        // 当天活动列表，顺序和时间段还需业务层进一步校验。
           items
         );
       })
@@ -356,7 +332,6 @@ public class AiConversationServiceImpl implements AiConversationService {
     return new AiPlanClientVO(
       draft.planName(),
       draft.description(),
-    // 完整每日安排列表；修改草稿也需要返回完整结构。
       days
     );
   }
@@ -365,24 +340,17 @@ public class AiConversationServiceImpl implements AiConversationService {
    * 根据服务端上下文识别本轮需求。
    * 识别或校验失败时抛出异常，不保存上下文。
    */
-  private AiConversationAnalyzeVO analyzeMessage(
-    AiConversationContext context,
-    // 本轮用户输入，与已保存的历史消息分开传递。
-    String message
-  ) {
+  private AiConversationAnalyzeVO analyzeMessage(AiConversationContext context, String message) {
     AiConversationAnalyzeRequest request = new AiConversationAnalyzeRequest(
       context.messages(),
       context.requirements(),
-    // 本轮用户输入，与已保存的历史消息分开传递。
       message,
       toClientDraft(context.draft())
     );
 
-    // 客户端负责 HTTP 调用和返回字段校验。
-    AiConversationAnalyzeVO result = aiPlanClient.analyze(request);
+    AiConversationAnalyzeVO result = aiPlanClient.analyze(request);    // 客户端负责 HTTP 调用和返回字段校验。
 
-    // 业务层继续检查缺失项、动作与当前草稿是否一致。
-    validateAnalysis(result, context);
+    validateAnalysis(result, context);    // 业务层继续检查缺失项、动作与当前草稿是否一致。
 
     return result;
   }
@@ -391,19 +359,10 @@ public class AiConversationServiceImpl implements AiConversationService {
    * 保存处理成功的一轮对话。
    * requirements 和 draft 必须已经完成本轮校验。
    */
-  private AiConversationVO saveTurn(
-    AiConversationContext previous,
-    // 本轮用户输入，与已保存的历史消息分开传递。
-    String message,
-    String reply,
-    // 已收集的旅游需求；尚未确定的字段允许为空。
-    AiTravelRequirements requirements,
-    AiTravelPlanDraftVO draft
-  ) {
+  private AiConversationVO saveTurn(AiConversationContext previous, String message, String reply, AiTravelRequirements requirements, AiTravelPlanDraftVO draft) {
     // 复制历史消息，不能修改 previous，否则会影响并发比较。
     // 旧上下文随后还要用于 Redis 的比较替换，因此必须复制列表后追加，不能原地改旧列表。
-    List<AiConversationMessage> messages =
-      new ArrayList<>(previous.messages());
+    List<AiConversationMessage> messages = new ArrayList<>(previous.messages());
 
     messages.add(new AiConversationMessage("user", message));
     messages.add(new AiConversationMessage("assistant", reply));
@@ -418,14 +377,12 @@ public class AiConversationServiceImpl implements AiConversationService {
       previous.conversationId(),
       previous.userId(),
       recentMessages,
-    // 已收集的旅游需求；尚未确定的字段允许为空。
       requirements,
       draft,
       Instant.now()
     );
 
-    // 原对话已变化、被删除或过期时，拒绝覆盖。
-    conversationStore.replace(previous, updated);
+    conversationStore.replace(previous, updated);    // 原对话已变化、被删除或过期时，拒绝覆盖。
 
     return AiConversationVO.from(updated);
   }

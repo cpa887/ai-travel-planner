@@ -272,10 +272,7 @@ public class TravelPlanServiceImpl implements TravelPlanService {
   /**
    * 从当前用户的对话中读取已验证草稿，转换成普通计划保存结构。
    */
-  private TravelPlanRequest resolveAiDraft(
-    Long userId,
-    TravelPlanRequest request
-  ) {
+  private TravelPlanRequest resolveAiDraft(Long userId, TravelPlanRequest request) {
     if (request.aiConversationUpdatedAt() == null) {
       throw new BusinessException(
         HttpStatus.BAD_REQUEST,

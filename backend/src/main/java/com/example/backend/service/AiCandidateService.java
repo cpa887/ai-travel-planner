@@ -25,9 +25,7 @@ public class AiCandidateService {
 
   public List<CandidateSpot> listCandidates(String destination) {
     // 城市使用别名集合精确匹配，仍只查询已上架景点。
-    var spots = scenicSpotMapper.selectAiCandidates(
-      CityNameNormalizer.aliases(destination)
-    );
+    var spots = scenicSpotMapper.selectAiCandidates(CityNameNormalizer.aliases(destination));
 
     if (spots.isEmpty()) {
       throw new BusinessException(

@@ -13,23 +13,19 @@ import java.util.List;
  * 由服务端组装，不直接接收前端提交的历史或草稿。
  */
 public record AiConversationAnalyzeRequest(
-  // 从 Redis 读取的历史，不包含本次新消息。
   @NotNull
   @Size(max = 20)
-  List<@NotNull @Valid AiConversationMessage> messages,
+  List<@NotNull @Valid AiConversationMessage> messages,  // 从 Redis 读取的历史，不包含本次新消息。
 
-  // 对象不能为空，但其中尚未识别的需求字段可以为 null。
   @NotNull
   @Valid
-  AiTravelRequirements requirements,
+  AiTravelRequirements requirements,  // 对象不能为空，但其中尚未识别的需求字段可以为 null。
 
   @NotBlank
   @Size(max = 2000)
-  // 本轮用户输入，与已保存的历史消息分开传递。
-  String message,
+  String message,  // 本轮用户输入，与已保存的历史消息分开传递。
 
-  // Python 对应的精简草稿结构；没有草稿时为 null。
   @Valid
-  AiPlanClientVO draft
+  AiPlanClientVO draft  // Python 对应的精简草稿结构；没有草稿时为 null。
 ) {
 }

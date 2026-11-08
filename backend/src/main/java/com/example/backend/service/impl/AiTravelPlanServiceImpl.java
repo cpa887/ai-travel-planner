@@ -10,6 +10,7 @@ import com.example.backend.exception.BusinessException;
 import com.example.backend.mapper.ScenicSpotMapper;
 import com.example.backend.service.AiCandidateService;
 import com.example.backend.service.AiTravelPlanService;
+import com.example.backend.util.TextNormalizer;
 import com.example.backend.vo.AiPlanClientVO;
 import com.example.backend.vo.AiTravelPlanDraftVO;
 import com.example.backend.vo.PlanDayVO;
@@ -38,24 +39,16 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
   private final ScenicSpotMapper scenicSpotMapper;
 
   @Override
-  public AiTravelPlanDraftVO generateForConversation(
-    // 已收集的旅游需求；尚未确定的字段允许为空。
-    AiTravelRequirements requirements,
-    // 本轮用户输入，与已保存的历史消息分开传递。
-    String message,
-    AiPlanClientVO currentDraft
-  ) {
+  public AiTravelPlanDraftVO generateForConversation(AiTravelRequirements requirements, String message, AiPlanClientVO currentDraft) {
     // 入口独立检查，避免内部调用绕过对话流程的需求校验。
     if (requirements == null
       || !validator.validate(requirements).isEmpty()
-      || requirements.destination() == null
-      || requirements.destination().isBlank()
+      || !TextNormalizer.hasEffectiveText(requirements.destination())
       || requirements.travelDays() == null
       || requirements.budget() == null
       || requirements.travelerCount() == null
       || requirements.preferences() == null
-      || message == null
-      || message.isBlank()
+      || !TextNormalizer.hasEffectiveText(message)
       || message.length() > 2000) {
       throw new BusinessException(
         HttpStatus.BAD_REQUEST, "生成行程需要完整且合法的旅游需求"
@@ -68,17 +61,13 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
       );
     }
 
-    String destination = requirements.destination().trim();
+    String destination = TextNormalizer.trimToNull(requirements.destination());
 
     // 自然语言偏好交给模型理解，不强制转换为数据库标签 ID。
     // 候选查询仍限制城市、上架状态和最多 30 个景点。
-    var candidates = aiCandidateService.listCandidates(
-    // 目的地城市，用于筛选站内候选景点。
-      destination
-    );
+    var candidates = aiCandidateService.listCandidates(destination);
 
     AiPlanClientRequest clientRequest = new AiPlanClientRequest(
-    // 目的地城市，用于筛选站内候选景点。
       destination,
       requirements.travelDays(),
       requirements.budget(),
@@ -89,7 +78,7 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
       currentDraft
     );
 
-    // 复用已有的模型调用、候选 ID 校验、上下架复查和草稿转换。
+    // 模型调用、候选 ID 校验、上下架复查和草稿转换。
     return generateDraft(clientRequest);
   }
 
@@ -98,12 +87,7 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
    * 先检查字段，再遍历，避免非法输入导致空指针异常。
    */
   @Override
-  public void validateDraftContent(
-    AiPlanClientVO draft,
-    // 旅行天数；生成结果的每日安排数量需要与它一致。
-    Integer travelDays,
-    HttpStatus errorStatus
-  ) {
+  public void validateDraftContent(AiPlanClientVO draft, Integer travelDays, HttpStatus errorStatus) {
     if (draft == null || !validator.validate(draft).isEmpty()) {
       throw new BusinessException(
         errorStatus, "行程草稿格式不符合要求"
@@ -158,9 +142,7 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
    * 不调用模型，不写入 Redis 或旅游计划表。
    */
   @Override
-  public AiTravelPlanDraftVO prepareEditedDraft(
-    AiDraftUpdateRequest request
-  ) {
+  public AiTravelPlanDraftVO prepareEditedDraft(AiDraftUpdateRequest request) {
     // 服务层独立校验，避免内部调用绕过 Controller 的 @Valid。
     if (request == null || !validator.validate(request).isEmpty()) {
       throw new BusinessException(
@@ -171,9 +153,7 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
     AiPlanClientVO content = request.toClientDraft();
 
     // 复用现有结构、天数、时间段和连续序号校验。
-    validateDraftContent(
-      content, request.travelDays(), HttpStatus.BAD_REQUEST
-    );
+    validateDraftContent(content, request.travelDays(), HttpStatus.BAD_REQUEST);
 
     // 手动选择的景点不限于旧候选列表，但必须存在且仍然上架。
     Map<Long, ScenicSpot> spotsById = loadAvailableSpots(
@@ -207,7 +187,6 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
           day.dayNumber(),
           day.planDate(),
           day.description().trim(),
-        // 当天活动列表，顺序和时间段还需业务层进一步校验。
           items
         );
       })
@@ -221,7 +200,6 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
       request.travelDays(),
       request.budget(),
       request.description().trim(),
-    // 完整每日安排列表；修改草稿也需要返回完整结构。
       days
     );
   }
@@ -229,10 +207,7 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
   /**
    * 模型生成结果除了满足通用规则，还必须使用本次候选景点。
    */
-  private void validateDraft(
-    AiPlanClientVO draft,
-    AiPlanClientRequest request
-  ) {
+  private void validateDraft(AiPlanClientVO draft, AiPlanClientRequest request) {
     validateDraftContent(
       draft, request.travelDays(), HttpStatus.BAD_GATEWAY
     );
@@ -258,9 +233,7 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
    * 共用生成流程：调用模型、校验草稿、复查景点状态并转换结果。
    * clientRequest 必须由服务端根据已验证需求和站内候选景点组装。
    */
-  private AiTravelPlanDraftVO generateDraft(
-    AiPlanClientRequest clientRequest
-  ) {
+  private AiTravelPlanDraftVO generateDraft(AiPlanClientRequest clientRequest) {
     // 调用模型期间不持有数据库事务。
     AiPlanClientVO draft = aiPlanClient.generate(clientRequest);
     validateDraft(draft, clientRequest);
@@ -297,7 +270,6 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
           day.dayNumber(),
           null,
           day.description().trim(),
-        // 当天活动列表，顺序和时间段还需业务层进一步校验。
           items
         );
       })
@@ -311,7 +283,6 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
       clientRequest.travelDays(),
       clientRequest.budget(),
       draft.description().trim(),
-    // 完整每日安排列表；修改草稿也需要返回完整结构。
       days
     );
   }
@@ -320,11 +291,7 @@ public class AiTravelPlanServiceImpl implements AiTravelPlanService {
    * 查询草稿关联的景点，要求全部存在且上架。
    * 自定义活动不需要查库，重复景点只查询一次。
    */
-  private Map<Long, ScenicSpot> loadAvailableSpots(
-    AiPlanClientVO draft,
-    HttpStatus errorStatus,
-    String errorMessage
-  ) {
+  private Map<Long, ScenicSpot> loadAvailableSpots(AiPlanClientVO draft, HttpStatus errorStatus, String errorMessage) {
     List<Long> spotIds = draft.days().stream()
       .flatMap(day -> day.items().stream())
       .map(AiPlanClientVO.Item::scenicSpotId)

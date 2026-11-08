@@ -35,26 +35,20 @@ public class AiConversationStreamServiceImpl implements AiConversationStreamServ
     this.heartbeatExecutor = heartbeatExecutor;
   }
 
-  /**
-   * 创建连接并提交后台任务，及时返回给 MVC。
-   * username 必须由 Controller 从登录身份中取得。
-   */
   @Override
-  public SseEmitter stream(
-    String username,
-    String conversationId,
-    String content
-  ) {
+  public SseEmitter stream(String username, String conversationId, String content) {
     // 一轮可能包含两次 Python 调用，为处理过程预留 180 秒。
     var session = new AiStreamSession(
-    // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
       conversationId,
       new SseEmitter(180_000L)
     );
 
-    session.send("start", new AiStreamEventVO(
+    // SSE 事件携带的具体内容
+    AiStreamEventVO data = new AiStreamEventVO(
       conversationId, "请求已开始", null, null, null
-    ));
+    );
+    // 发送开始事件类型与数据
+    session.send("start", data);
 
     try {
       // 排队和模型等待期间均可发送心跳。
@@ -65,9 +59,10 @@ public class AiConversationStreamServiceImpl implements AiConversationStreamServ
     } catch (RejectedExecutionException exception) {
       // 线程池满载或应用正在关闭，不调用业务服务。
       sendError(
-        // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
-        session, conversationId,
-        "AI_BUSY", "当前请求较多，请稍后再试"
+        session,
+        conversationId,
+        "AI_BUSY",
+        "当前请求较多，请稍后再试"
       );
       session.complete();
     }
@@ -75,25 +70,20 @@ public class AiConversationStreamServiceImpl implements AiConversationStreamServ
     return session.emitter();
   }
 
-  private void process(
-    AiStreamSession session,
-    String username,
-    String conversationId,
-    String content
-  ) {
+  private void process(AiStreamSession session, String username, String conversationId, String content) {
     try {
-      // 若排队期间连接已结束，不再开始新的模型调用。
-      boolean connected = session.send("progress", new AiStreamEventVO(
+      AiStreamEventVO data  = new AiStreamEventVO(
         conversationId, "正在读取对话", null, null, null
-      ));
+      );
+      // 若排队期间连接已结束，不再开始新的模型调用。
+      boolean connected = session.send("progress",data);
       if (!connected) {
         return;
       }
 
-      // 复用现有业务：解析、校验、版本比较及 Redis 更新均在其中完成。
+      // 现有业务：解析、校验、版本比较及 Redis 更新均在其中完成。
       var result = conversationService.sendMessage(
         username,
-      // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
         conversationId,
         content,
         // 业务层调用 progress.accept 时会执行此 lambda，把阶段文本转换成 SSE 事件。
@@ -116,7 +106,6 @@ public class AiConversationStreamServiceImpl implements AiConversationStreamServ
         int end = reply.offsetByCodePoints(offset, count);
 
         boolean sent = session.send("delta", new AiStreamEventVO(
-        // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
           conversationId,
           reply.substring(offset, end),
           null,
@@ -125,14 +114,12 @@ public class AiConversationStreamServiceImpl implements AiConversationStreamServ
         ));
 
         if (!sent) {
-          // 连接断开不撤销已保存结果，刷新后可从 Redis 恢复。
-          return;
+          return;          // 连接断开不撤销已保存结果，刷新后可从 Redis 恢复。
         }
         offset = end;
       }
 
       session.send("complete", new AiStreamEventVO(
-      // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
         conversationId,
         null,
         result.updatedAt(),
@@ -159,27 +146,18 @@ public class AiConversationStreamServiceImpl implements AiConversationStreamServ
       // 结果可能不确定，提示重新读取，不能自动重发消息。
       sendError(
         session,
-      // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
         conversationId,
         "AI_STREAM_FAILED",
         "处理未能正常完成，请先重新读取对话确认状态"
       );
     } finally {
-      // 成功、业务失败或提前返回，都取消心跳并结束传输。
-      session.complete();
+      session.complete();      // 成功、业务失败或提前返回，都取消心跳并结束传输。
     }
   }
 
-  private void sendError(
-    AiStreamSession session,
-    // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
-    String conversationId,
-    String code,
-    // 本轮用户输入，与已保存的历史消息分开传递。
-    String message
-  ) {
-    session.send("error", new AiStreamEventVO(
-      conversationId, message, null, null, code
-    ));
+  private void sendError(AiStreamSession session, String conversationId, String code, String message) {
+    AiStreamEventVO data = new AiStreamEventVO(
+      conversationId, message, null, null, code);
+    session.send("error", data);
   }
 }

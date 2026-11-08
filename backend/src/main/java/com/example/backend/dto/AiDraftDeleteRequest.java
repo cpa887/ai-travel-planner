@@ -10,7 +10,6 @@ import java.time.Instant;
  */
 public record AiDraftDeleteRequest(
   @NotNull
-  // 对话版本时间；前端原样回传，用于识别过时的草稿操作。
-  Instant updatedAt
+  Instant updatedAt  // 对话版本时间；前端原样回传，用于识别过时的草稿操作。
 ) {
 }

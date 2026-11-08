@@ -29,14 +29,7 @@ public interface AiConversationService {
    * 处理消息，并在执行期间通知当前阶段。
    * 回调只接收安全的固定提示，不传递模型原文或内部异常。
    */
-  AiConversationVO sendMessage(
-    String username,
-    // 对话唯一标识；读取时还需结合当前登录用户，不能单独作为权限凭证。
-    String conversationId,
-    // 本轮用户输入，与已保存的历史消息分开传递。
-    String message,
-    Consumer<String> progress
-  );
+  AiConversationVO sendMessage(String username, String conversationId, String message, Consumer<String> progress);
 
   /**
    * 保存当前对话的草稿修改，返回更新后的对话和版本。

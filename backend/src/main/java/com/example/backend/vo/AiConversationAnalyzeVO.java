@@ -16,8 +16,7 @@ import java.util.List;
 public record AiConversationAnalyzeVO(
   @NotNull
   @Pattern(regexp = "CLARIFY|GENERATE|MODIFY|REGENERATE|REPLY")
-  // 本轮处理动作：追问、普通回复、首次生成、修改或重新生成。
-  String action,
+  String action,  // 本轮处理动作：追问、普通回复、首次生成、修改或重新生成。
 
   @NotBlank
   @Size(max = 2000)
@@ -25,9 +24,8 @@ public record AiConversationAnalyzeVO(
 
   @NotNull
   @Valid
-  AiTravelRequirements requirements,// 合并本轮输入后的完整需求。
+  AiTravelRequirements requirements, // 合并本轮输入后的完整需求。
 
-  // 没有缺失项时返回空列表，不能返回 null。
   @NotNull
   @Size(max = 5)
   List<
@@ -36,6 +34,7 @@ public record AiConversationAnalyzeVO(
       regexp = "destination|travelDays|budget|travelerCount|preferences"
     )
       String
-    > missingFields
+    > missingFields  // 没有缺失项时返回空列表，不能返回 null。
+
 ) {
 }

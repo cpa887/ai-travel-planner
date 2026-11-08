@@ -19,13 +19,11 @@ public record AiDraftUpdateRequest(
 
   @NotBlank
   @Size(max = 100)
-  // 行程名称，与整体行程说明分开保存。
-  String planName,
+  String planName,  // 行程名称，与整体行程说明分开保存。
 
   @NotBlank
   @Size(max = 100)
-  // 目的地城市，用于筛选站内候选景点。
-  String destination,
+  String destination,  // 目的地城市，用于筛选站内候选景点。
 
   LocalDate startDate,  // 出发日期可以暂不确定。
 
@@ -37,13 +35,11 @@ public record AiDraftUpdateRequest(
   @NotNull
   @DecimalMin("0")
   @Digits(integer = 10, fraction = 2)
-  // 所有同行人员整趟旅行的人民币总预算，不是人均预算。
-  BigDecimal budget,
+  BigDecimal budget,  // 所有同行人员整趟旅行的人民币总预算，不是人均预算。
 
   @NotNull
   @Size(max = 2000)
-  // 说明文本；具体表示整份计划或当前一天的安排说明，由所在结构决定。
-  String description,
+  String description,  // 说明文本；具体表示整份计划或当前一天的安排说明，由所在结构决定。
 
   @NotNull
   @Size(min = 1, max = 7)
@@ -79,10 +75,8 @@ public record AiDraftUpdateRequest(
       .toList();
 
     return new AiPlanClientVO(
-    // 行程名称，与整体行程说明分开保存。
-      planName,
-    // 说明文本；具体表示整份计划或当前一天的安排说明，由所在结构决定。
-      description,
+      planName,    // 行程名称，与整体行程说明分开保存。
+      description,    // 说明文本；具体表示整份计划或当前一天的安排说明，由所在结构决定。
       draftDays
     );
   }
