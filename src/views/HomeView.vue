@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
-import { useAuthStore } from '../stores/auth'
+import { ElImage } from 'element-plus'
+import { RouterLink } from 'vue-router'
+import AppHeader from '../components/AppHeader.vue'
 import http from '../api/http'
 import PaginationBar from '../components/PaginationBar.vue'
 import { usePagedList } from '../composables/usePagedList'
@@ -12,9 +13,6 @@ import type {
   ScenicSpotSummary,
   ScenicTagOption,
 } from '../types/scenic'
-
-const authStore = useAuthStore()
-const router = useRouter()
 
 // 城市精确匹配，关键词模糊搜索
 const city = ref('')
@@ -108,12 +106,6 @@ function resetFilters() {
   reloadFromFirstPage()
 }
 
-/** 清除登录状态并跳转到登录页。 */
-function handleLogout() {
-  authStore.logout()
-  void router.push('/login')
-}
-
 onMounted(async () => {
   await loadFilters()
   await loadScenicSpots()
@@ -121,72 +113,29 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="page page--narrow">
-    <!-- 沿用已有的登录状态和导航功能 -->
-    <nav class="page-navigation" aria-label="主导航">
-      <RouterLink to="/">首页</RouterLink>
-      <template v-if="authStore.isAuthenticated">
-        <!-- AI 行程推荐仅向已登录的普通用户显示。 -->
-        <RouterLink
-          v-if="authStore.user?.role === 'USER'"
-          to="/ai-planner"
-        >
-          AI
-        </RouterLink>
-        <RouterLink
-          v-if="authStore.user?.role === 'USER'"
-          to="/my-plans"
-        >
-          我的旅游计划
-        </RouterLink>
-        <RouterLink
-          v-if="authStore.user?.role === 'USER'"
-          to="/favorites"
-        >
-          我的收藏
-        </RouterLink>
-        <RouterLink
-          v-if="authStore.user?.role === 'ADMIN'"
-          to="/admin/scenic-spots"
-        >
-          景点管理
-        </RouterLink>
-        <RouterLink
-          v-if="authStore.user?.role === 'ADMIN'"
-          to="/admin/scenic-categories"
-        >
-          分类管理
-        </RouterLink>
-        <RouterLink
-          v-if="authStore.user?.role === 'ADMIN'"
-          to="/admin/scenic-tags"
-        >
-          标签管理
-        </RouterLink>
-        <RouterLink
-          v-if="authStore.user?.role === 'ADMIN'"
-          to="/admin/users"
-        >
-          用户管理
-        </RouterLink>
-        <RouterLink to="/profile">个人信息</RouterLink>
-        <button
-          type="button"
-          class="link-button"
-          @click="handleLogout"
-        >
-          退出登录
-        </button>
-      </template>
+  <main class="page home-page">
+   <AppHeader />
+    <section class="home-hero" aria-labelledby="home-title">
+      <div class="hero-copy">
+        <span class="eyebrow">TRAVEL · 探索与灵感</span>
+        <h1 id="home-title">发现下一站，<br>让旅行从灵感开始。</h1>
+        <p class="hero-description">
+          探索心动的目的地，收藏旅行灵感，
+          用 AI 把想法整理成每日行程。
+        </p>
+      </div>
 
-      <template v-else>
-        <RouterLink to="/login">登录</RouterLink>
-        <RouterLink to="/register">注册</RouterLink>
-      </template>
-    </nav>
-
-    <span class="eyebrow">TRAVEL · 景点列表</span>
-    <h1>发现值得去的地方</h1>
+      <figure class="hero-photo">
+        <img
+          src="/images/travel-hero.jpg"
+          alt="意大利布拉伊埃斯湖，蓝绿色湖水环绕在森林与群山之间"
+          width="1600"
+          height="900"
+          fetchpriority="high"
+        >
+        <figcaption>旅行灵感 · 意大利布拉伊埃斯湖</figcaption>
+      </figure>
+    </section>
 
     <form
       class="search-form"
@@ -274,6 +223,12 @@ onMounted(async () => {
       </div>
     </form>
 
+    <div class="results-heading">
+      <h2>探索目的地</h2>
+      <span v-if="!loading && !errorMessage">
+        共 {{ total }} 个景点
+      </span>
+    </div>
     <!-- 加载、失败、空数据和正常列表分别显示 -->
     <p v-if="loading" class="status-message" role="status">
       正在加载景点...
@@ -305,6 +260,25 @@ onMounted(async () => {
         :key="spot.id"
         class="spot-card"
       >
+      <ElImage
+          class="spot-cover"
+          :src="spot.coverImageUrl || ''"
+          :alt="`${spot.name}封面`"
+          fit="cover"
+          loading="lazy"
+        >
+          <template #placeholder>
+            <div class="cover-placeholder" role="status">
+              图片加载中
+            </div>
+          </template>
+          <template #error>
+            <div class="cover-placeholder">
+              <span class="cover-symbol" aria-hidden="true">山 · 海 · 城</span>
+              <span>风景，待你亲自发现</span>
+            </div>
+          </template>
+        </ElImage>
         <!-- 景点名称仅作展示，点击下方“查看详情”进入详情页 -->
         <h2>{{ spot.name }}</h2>
 
@@ -337,54 +311,114 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-/* 导航区域在窄屏下允许换行，间距比管理端更大 */
-.page-navigation {
-  margin-bottom: 3rem;
+/* 左侧介绍、右侧风景，图片承担首页的主要视觉色彩。 */
+.home-hero {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 3rem);
+  margin-bottom: var(--space-8);
+  padding: var(--space-2) 0;
 }
 
-/* 导航链接与退出按钮：字重降为 600，普通状态无下划线，悬停或聚焦时强调 */
-.page-navigation a,
-.link-button {
-  color: var(--color-accent);
-  font-weight: 600;
-  text-decoration: none;
+.hero-copy {
+  min-width: 0;
 }
 
-.link-button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  /* 放在 font 后，避免字重被重置，与导航链接一致。 */
-  font-weight: 600;
-  cursor: pointer;
+.hero-photo {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-accent-soft);
 }
 
-.page-navigation a:hover,
-.page-navigation a:focus-visible,
-.link-button:hover,
-.link-button:focus-visible {
-  text-decoration: underline;
+.hero-photo img {
+  display: block;
+  width: 100%;
+  height: clamp(220px, 23vw, 300px);
+  object-fit: cover;
+  object-position: center;
+}
+
+.hero-photo figcaption {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: rgb(255 255 255 / 94%);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+@media (max-width: 700px) {
+  .home-hero {
+    grid-template-columns: 1fr;
+    gap: var(--space-6);
+  }
+
+  .hero-photo img {
+    height: 200px;
+  }
 }
 
 .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-accent);
   font-size: var(--font-size-xs);
-  font-weight: 700;
-  letter-spacing: 0.16em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
 }
 
-h1 {
-  margin: 1rem 0 2rem;
-  font-size: var(--font-size-title);
-  font-weight: 700;
+/* 用一小段暖色线条点缀，保持旅行氛围。 */
+.eyebrow::before {
+  content: '';
+  width: 24px;
+  height: 2px;
+  background: var(--color-travel);
 }
 
-/* 筛选区域整体 */
+.home-hero h1 {
+  margin: var(--space-4) 0 var(--space-3);
+  color: var(--color-text);
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.hero-description {
+  max-width: 48rem;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  line-height: 1.8;
+}
+
+/* 搜索卡片：用白色底和细边框区分首屏与结果列表。 */
 .search-form {
   display: grid;
-  gap: 1rem;
-  margin-bottom: 2rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+/* 筛选行与关键词搜索保持清晰分组。 */
+.filter-row {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+/* 防止较长的选项文字把 flex 布局撑宽。 */
+.search-form label {
+  min-width: 0;
 }
 
 /* 每一行内部使用横向布局 */
@@ -400,8 +434,28 @@ h1 {
 }
 
 /* 第二行：三个筛选条件平均分配空间 */
-.filter-row label {
+/* 辅助筛选采用“名称 + 控件”横排，减少表单高度。 */
+.search-form .filter-row label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
   flex: 1 1 0;
+}
+
+.search-form .filter-row input,
+.search-form .filter-row select {
+  padding: 0.5rem 0.75rem;
+  border-color: var(--color-border);
+  background: var(--color-surface-soft);
+  font-size: var(--font-size-small);
+}
+
+/* 小屏纵向排列时，让三个筛选控件的左边缘对齐。 */
+@media (max-width: 700px) {
+  .search-form .filter-row label {
+    grid-template-columns: 3rem minmax(0, 1fr);
+  }
 }
 
 /* 标签文字 small/500，输入内容通过下方覆盖保持 body/400 */
@@ -499,28 +553,34 @@ a:focus-visible {
 }
 
 /* 景点卡片布局 */
+/* 自适应列数；结果较少时，卡片不会被拉伸成整行。 */
 .spot-list {
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-6);
 }
 
-/* 卡片内部间距统一由 gap 控制，标题与段落的外边距全部归零 */
+/* 统一卡片基础高度，详情入口继续保持底部对齐。 */
 .spot-card {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 1.25rem;
-  border: 1px solid var(--color-accent-border);
-  border-radius: 1rem;
-  background: #fff;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 220px;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
   overflow-wrap: anywhere;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color 0.18s, box-shadow 0.18s;
 }
 
-.spot-card:hover {
+/* 鼠标悬停与键盘进入卡片时，提供一致的反馈。 */
+.spot-card:hover,
+.spot-card:focus-within {
   border-color: var(--color-accent-border-strong);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-raised);
 }
 
 .spot-card h2 {
@@ -533,16 +593,28 @@ a:focus-visible {
   color: var(--color-accent);
 }
 
+/* 城市使用小标签，与景点名称、简介形成不同层级。 */
 .city {
+  align-self: flex-start;
+  max-width: 100%;
   margin: 0;
-  color: var(--color-accent-text-muted);
-  font-size: var(--font-size-small);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-xs);
   font-weight: 500;
+  line-height: 1.5;
 }
 
+/* 简介最多展示三行，完整内容可通过“查看详情”阅读。 */
 .description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
   margin: 0;
-  color: var(--color-accent-text-muted);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-small);
   line-height: 1.7;
 }
@@ -560,9 +632,34 @@ a:focus-visible {
   text-decoration: underline;
 }
 
+/* 状态区域保留足够空间，避免提示文字孤零零贴在筛选栏下面。 */
 .status-message {
-  padding: 1rem 0;
-  color: var(--color-accent-text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 200px;
+  margin: 0;
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  line-height: 1.7;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.status-message p {
+  margin: 0;
+}
+
+/* 错误用浅红背景区分，重试按钮继续使用品牌色。 */
+.status-message[role='alert'] {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
 }
 
 @media (max-width: 700px) {
@@ -582,5 +679,70 @@ a:focus-visible {
 
 .pagination-bar {
   margin-top: 2rem;
+}
+
+/* 固定封面比例，图片加载前后保持相同空间。 */
+.spot-cover {
+  display: block;
+  flex-shrink: 0;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--color-accent-soft);
+}
+
+.cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text-muted);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+.cover-symbol {
+  color: var(--color-accent);
+  font-size: var(--font-size-subtitle);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+
+/* 首页使用宽版容器，为图片卡片和搜索区域留出空间。 */
+.home-page {
+  width: min(
+    calc(100% - var(--page-gutter) - var(--page-gutter)),
+    var(--container-width)
+  );
+  padding-block: var(--space-8) var(--space-12);
+}
+
+/* 列表标题与结果数量分开呈现，建立内容区层级。 */
+.results-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.results-heading h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-subtitle);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.results-heading > span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
 }
 </style>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { ElImage } from 'element-plus'
+import AppHeader from '../components/AppHeader.vue'
 import {
   getFavoriteList,
   removeFavorite,
@@ -61,35 +63,53 @@ onMounted(loadFavorites)
 </script>
 
 <template>
-  <main class="page page--narrow">
-    <div class="page-header">
-      <RouterLink to="/" class="btn btn-primary back-button">
-        返回
-      </RouterLink>
+  <main class="page favorites-page">
+    <AppHeader />
 
-      <h1>我的收藏</h1>
+    <div class="favorites-heading">
+      <div>
+        <h1>我的收藏</h1>
+        <p>把心动的风景留下，作为下一次出发的灵感。</p>
+      </div>
+
+      <RouterLink to="/" class="btn btn-accent-secondary">
+        继续探索景点 →
+      </RouterLink>
     </div>
 
-    <p v-if="loading">
-      正在加载收藏...
-    </p>
+     <div v-if="loading" class="favorites-state" role="status">
+      正在加载收藏…
+    </div>
 
-    <p
-      v-else-if="errorMessage"
-      class="error"
+    <div
+      v-if="!loading && errorMessage"
+      class="error-message"
+      role="alert"
     >
-      {{ errorMessage }}
-    </p>
+      <p>{{ errorMessage }}</p>
+      <button
+        v-if="favorites.length === 0"
+        type="button"
+        class="btn btn-accent-secondary"
+        @click="loadFavorites"
+      >
+        重新加载
+      </button>
+    </div>
 
-    <p
-      v-else-if="favorites.length === 0"
-      class="empty"
+    <div
+      v-if="!loading && !errorMessage && favorites.length === 0"
+      class="favorites-state"
     >
-      你还没有收藏任何景点。
-    </p>
+      <strong>把心动的风景留在这里</strong>
+      <p>还没有收藏景点，去发现你的下一站吧。</p>
+      <RouterLink to="/" class="btn btn-accent">
+        探索景点 →
+      </RouterLink>
+    </div>
 
     <section
-      v-else
+      v-if="!loading && favorites.length > 0"
       class="favorite-list"
     >
       <article
@@ -97,12 +117,26 @@ onMounted(loadFavorites)
         :key="favorite.favoriteId"
         class="favorite-card"
       >
-        <img
-          v-if="favorite.coverImageUrl"
-          :src="favorite.coverImageUrl"
-          :alt="favorite.name"
+        <ElImage
           class="cover-image"
+          :src="favorite.coverImageUrl || ''"
+          :alt="favorite.name"
+          fit="cover"
+          loading="lazy"
         >
+          <template #placeholder>
+            <div class="cover-placeholder" role="status">
+              图片加载中…
+            </div>
+          </template>
+
+          <template #error>
+            <div class="cover-placeholder">
+              <strong>风景，待你亲自发现</strong>
+              <span>暂无可展示的景点图片</span>
+            </div>
+          </template>
+        </ElImage>
 
         <div class="favorite-content">
           <span class="city">
@@ -127,14 +161,14 @@ onMounted(loadFavorites)
                   id: favorite.scenicSpotId,
                 },
               }"
-              class="btn btn-primary"
+              class="btn btn-accent"
             >
               查看详情
             </RouterLink>
 
             <button
               type="button"
-              class="btn btn-primary"
+              class="btn btn-accent-secondary"
               :disabled="
                 removingId === favorite.scenicSpotId
               "
@@ -156,27 +190,49 @@ onMounted(loadFavorites)
 <style scoped>
 .favorite-list {
   display: grid;
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-6);
 }
 
 .favorite-card {
   display: flex;
-  gap: 1rem;
-  padding: 1rem;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: 1rem;
-  background: #fff;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+
+.favorite-card:hover,
+.favorite-card:focus-within {
+  border-color: var(--color-accent-border-strong);
+  box-shadow: var(--shadow-raised);
 }
 
 .cover-image {
-  width: 180px;
-  height: 120px;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
   object-fit: cover;
-  border-radius: 0.75rem;
 }
 
 .favorite-content {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-6);
+  overflow-wrap: anywhere;
+}
+
+.favorite-content .actions {
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: var(--space-2);
 }
 
 .city {
@@ -199,8 +255,89 @@ onMounted(loadFavorites)
   align-items: center;
 }
 
-.empty {
-  margin-top: 2rem;
-  color: var(--color-text-muted);
+.favorites-page {
+  width: min(
+    calc(100% - var(--page-gutter) - var(--page-gutter)),
+    var(--container-width)
+  );
+  padding-block: var(--space-8) var(--space-12);
+}
+
+.favorites-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.favorites-heading h1 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-title);
+  line-height: 1.3;
+}
+
+.favorites-heading p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  line-height: 1.7;
+}
+
+.cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text-muted);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+.cover-placeholder strong {
+  color: var(--color-accent-text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.favorites-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 260px;
+  padding: var(--space-8) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.favorites-state strong {
+  color: var(--color-text);
+  font-size: var(--font-size-subtitle);
+  font-weight: 600;
+}
+
+.favorites-state p {
+  margin: 0;
+  line-height: 1.7;
+}
+
+.error-message {
+  margin-bottom: var(--space-6);
+}
+
+.error-message p {
+  margin: 0 0 var(--space-3);
 }
 </style>

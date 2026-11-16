@@ -60,6 +60,7 @@ export interface ScenicSpotSummary {
   name: string
   city: string
   description: string | null
+  coverImageUrl: string | null
 }
 
 /**

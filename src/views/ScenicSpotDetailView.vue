@@ -11,6 +11,7 @@ import {
   useRoute,
   useRouter,
 } from 'vue-router'
+import { ElImage } from 'element-plus'
 import http from '../api/http'
 import { useAuthStore } from '../stores/auth'
 import {
@@ -26,6 +27,7 @@ import {
   removeFavorite,
 } from '../api/favorites'
 import MessageToast from '../components/MessageToast.vue'
+import AppHeader from '../components/AppHeader.vue'
 import { useTimedMessage } from '../composables/useTimedMessage'
 import {
   getApiErrorMessage,
@@ -72,6 +74,9 @@ const currentScenicSpotId = computed(() => {
  * 加载景点详情。
  */
 async function loadDetail() {
+  // 每次请求重新进入加载状态，清除上一次失败提示。
+  loading.value = true
+  errorMessage.value = ''
   try {
     const id = route.params.id
 
@@ -89,6 +94,18 @@ async function loadDetail() {
     errorMessage.value = getApiErrorMessage(error, fallback)
   } finally {
     loading.value = false
+  }
+}
+
+/** 用户主动重试详情，成功后同步收藏状态。 */
+async function retryDetail() {
+  if (loading.value) return
+
+  await loadDetail()
+
+  if (!errorMessage.value) {
+    favoriteError.value = ''
+    await loadFavoriteStatus()
   }
 }
 
@@ -409,25 +426,62 @@ watch(
 </script>
 
 <template>
-  <main class="page page--narrow">
-    <RouterLink to="/" class="btn btn-accent back-button">返回</RouterLink>
+  <main class="page scenic-detail-page">
+    <AppHeader />
+    <RouterLink to="/" class="btn btn-accent-secondary back-button">
+      ← 返回景点列表
+    </RouterLink>
 
-    <p v-if="loading">正在加载景点详情...</p>
+    <div v-if="loading" class="detail-state" role="status">
+      <strong>正在准备目的地信息</strong>
+      <p>景点介绍与游玩信息加载中，请稍候。</p>
+    </div>
 
-    <p v-else-if="errorMessage" class="error">
-      {{ errorMessage }}
-    </p>
+    <div
+      v-else-if="errorMessage"
+      class="detail-state detail-state--error"
+      role="alert"
+    >
+      <strong>暂时无法展示景点详情</strong>
+      <p>{{ errorMessage }}</p>
+
+      <button
+        type="button"
+        class="btn btn-accent"
+        :disabled="loading"
+        @click="retryDetail"
+      >
+        重新加载
+      </button>
+
+      <RouterLink to="/" class="btn btn-accent-secondary">
+        返回探索其他景点
+      </RouterLink>
+    </div>
 
     <article
       v-else-if="scenicSpot"
       class="detail-card"
     >
-      <img
-        v-if="scenicSpot.coverImageUrl"
-        :src="scenicSpot.coverImageUrl"
-        :alt="scenicSpot.name"
+      <ElImage
         class="cover-image"
+        :src="scenicSpot.coverImageUrl || ''"
+        :alt="scenicSpot.name"
+        fit="cover"
       >
+        <template #placeholder>
+          <div class="detail-cover-placeholder" role="status">
+            正在加载景点图片…
+          </div>
+        </template>
+
+        <template #error>
+          <div class="detail-cover-placeholder">
+            <span class="placeholder-title">风景，待你亲自发现</span>
+            <span>暂无可展示的景点图片</span>
+          </div>
+        </template>
+      </ElImage>
 
       <span class="city">{{ scenicSpot.city }}</span>
 
@@ -437,32 +491,37 @@ watch(
         {{ scenicSpot.description || '暂无简介' }}
       </p>
 
-      <!-- 仅普通用户显示加入旅游计划按钮。 -->
-      <button
+      <!-- 保留普通用户权限，统一管理操作区的间距和换行。 -->
+      <div
         v-if="authStore.isAuthenticated && authStore.user?.role === 'USER'"
-        type="button"
-        class="btn btn-accent"
-        @click="openAddToPlanDialog"
+        class="detail-actions"
       >
-        加入我的旅游计划
-      </button>
+        <button
+          type="button"
+          class="btn btn-accent"
+          @click="openAddToPlanDialog"
+        >
+          加入我的旅游计划
+        </button>
 
-      <!-- 仅普通用户显示收藏按钮。 -->
-      <button
-        v-if="authStore.isAuthenticated && authStore.user?.role === 'USER'"
-        type="button"
-        class="btn btn-accent-secondary"
-        :disabled="loadingFavorite"
-        @click="toggleFavorite"
-      >
-        {{
-          loadingFavorite
-            ? '处理中...'
-            : favorite
-              ? '取消收藏'
-              : '收藏景点'
-        }}
-      </button>
+        <button
+          type="button"
+          class="btn btn-accent-secondary favorite-button"
+          :class="{ 'is-favorite': favorite }"
+          :aria-pressed="favorite"
+          :disabled="loadingFavorite"
+          @click="toggleFavorite"
+        >
+          <span aria-hidden="true">{{ favorite ? '★' : '☆' }}</span>
+          {{
+            loadingFavorite
+              ? '处理中...'
+              : favorite
+                ? '已收藏 · 取消'
+                : '收藏景点'
+          }}
+        </button>
+      </div>
 
       <p
         v-if="favoriteError"
@@ -494,9 +553,14 @@ watch(
         </span>
       </div>
 
-      <p v-if="scenicSpot.detail">
-        {{ scenicSpot.detail }}
-      </p>
+      <section
+        v-if="scenicSpot.detail"
+        class="detail-introduction"
+        aria-labelledby="introduction-title"
+      >
+        <h2 id="introduction-title">关于这个目的地</h2>
+        <p>{{ scenicSpot.detail }}</p>
+      </section>
 
       <dl class="info-list">
         <div v-if="scenicSpot.address">
@@ -671,50 +735,89 @@ watch(
 
 <style scoped>
 .detail-card {
-  margin-top: 2rem;
-  padding: 2rem;
-  border: 1px solid var(--color-accent-border);
-  border-radius: 1rem;
-  background: #fff;
+  margin-top: var(--space-6);
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  overflow-wrap: anywhere;
 }
 
 .cover-image {
+  display: block;
   width: 100%;
-  max-height: 360px;
+  height: clamp(200px, 32vw, 420px);
   object-fit: cover;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
 }
 
 .city {
   display: inline-block;
-  margin-top: 1.5rem;
-  color: var(--color-accent);
-  font-weight: 700;
+  margin-top: var(--space-6);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+}
+
+.detail-card h1 {
+  margin: var(--space-4) 0 var(--space-3);
+  color: var(--color-text);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  line-height: 1.35;
 }
 
 .description {
-  font-size: 1.1rem;
+  max-width: 48rem;
+  margin: 0 0 var(--space-6);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  line-height: 1.8;
 }
 
+/* 实用信息集中展示，与上方介绍内容分区。 */
 .info-list {
   display: grid;
-  gap: 1rem;
-  margin-top: 2rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  margin: var(--space-8) 0 0;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-soft);
 }
 
-.info-list div {
-  display: flex;
-  gap: 1rem;
+.info-list > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-dt {
-  min-width: 7rem;
-  color: var(--color-accent-text-muted);
-  font-weight: 700;
+.info-list dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 500;
 }
 
-dd {
+.info-list dd {
   margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+@media (max-width: 600px) {
+  .info-list {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
 }
 
 .category-info {
@@ -785,5 +888,121 @@ dd {
   justify-content: flex-end;
   gap: 0.75rem;
   margin-top: 1.5rem;
+}
+
+/* 与首页保持相同的容器宽度，让公共顶栏位置一致。 */
+.scenic-detail-page {
+  width: min(
+    calc(100% - var(--page-gutter) - var(--page-gutter)),
+    var(--container-width)
+  );
+  padding-block: var(--space-8) var(--space-12);
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.favorite-button {
+  gap: var(--space-2);
+}
+
+/* 收藏成功后使用暖色强调，同时保留文字和星形状态。 */
+.favorite-button.is-favorite {
+  border-color: var(--color-travel-border);
+  background: var(--color-travel-soft);
+  color: var(--color-travel);
+}
+
+.favorite-button.is-favorite:hover:not(:disabled) {
+  border-color: var(--color-travel);
+  background: var(--color-travel-soft);
+}
+
+/* 图片缺失或加载失败时保留封面空间，避免页面突然跳动。 */
+.detail-cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-6);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text-muted);
+  font-size: var(--font-size-small);
+  text-align: center;
+}
+
+.placeholder-title {
+  color: var(--color-accent-text);
+  font-size: var(--font-size-subtitle);
+  font-weight: 600;
+}
+
+/* 长介绍限制阅读宽度，并保留后台录入的换行。 */
+.detail-introduction {
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+.detail-introduction h2 {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text);
+  font-size: var(--font-size-subtitle);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.detail-introduction p {
+  max-width: 52rem;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  line-height: 1.9;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.detail-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 280px;
+  margin-top: var(--space-6);
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.detail-state strong {
+  color: var(--color-text);
+  font-size: var(--font-size-subtitle);
+  font-weight: 600;
+}
+
+.detail-state p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  line-height: 1.7;
+}
+
+.detail-state--error {
+  background: var(--color-danger-soft);
+}
+
+.detail-state--error p {
+  color: var(--color-danger);
 }
 </style>

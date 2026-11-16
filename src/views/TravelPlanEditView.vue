@@ -908,23 +908,32 @@ onUnmounted(() => {
 
 <template>
   <main class="edit-page">
-    <header class="page-header">
+    <header class="editor-heading">
       <button
-        class="btn btn-primary back-button"
+        class="btn btn-accent-secondary"
         type="button"
         @click="backToPreviousPage"
       >
-        {{ isAiDraft ? '返回对话' : '返回' }}
+        {{ isAiDraft ? '← 返回对话' : '← 返回我的计划' }}
       </button>
 
-      <div class="page-heading">
+      <div class="editor-title">
+        <span class="editor-label" :class="{ 'editor-label--ai': isAiDraft }">
+          {{ isAiDraft ? 'AI 行程 · 临时草稿' : '我的旅行 · 行程安排' }}
+        </span>
         <h1>{{ pageTitle }}</h1>
-        <p>按自己的节奏，安排每天的旅行。</p>
+        <p>
+          {{
+            isAiDraft
+              ? '先完善每日安排，再保存为我的旅游计划。'
+              : '从目的地到每日安排，按自己的节奏规划旅行。'
+          }}
+        </p>
       </div>
 
       <button
         v-if="isAiDraft"
-        class="btn btn-primary header-end"
+        class="btn btn-accent-secondary"
         type="button"
         :disabled="saving || generatingDays"
         @click="reloadDraft"
@@ -1755,5 +1764,52 @@ textarea {
 .budget-amount::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
+}
+
+.editor-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+  margin-bottom: var(--space-8);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.editor-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.editor-label {
+  color: var(--color-accent);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.editor-label--ai {
+  color: var(--color-ai);
+}
+
+.editor-title h1 {
+  margin: var(--space-2) 0;
+  color: var(--color-text);
+  font-size: var(--font-size-title);
+  line-height: 1.3;
+}
+
+.editor-title p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  line-height: 1.7;
+}
+
+@media (max-width: 700px) {
+  .editor-title {
+    flex-basis: 100%;
+    order: -1;
+  }
 }
 </style>
