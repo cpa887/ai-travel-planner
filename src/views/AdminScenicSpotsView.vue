@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { ElDialog, ElImage } from 'element-plus'
 import http from '../api/http'
 import PaginationBar from '../components/PaginationBar.vue'
 import MessageToast from '../components/MessageToast.vue'
+import AdminLayout from '../components/AdminLayout.vue'
 import { usePagedList } from '../composables/usePagedList'
 import { useTimedMessage } from '../composables/useTimedMessage'
 import type { PageResponse } from '../types/pagination'
@@ -63,8 +65,8 @@ const classificationOptionsReady = ref(false)
 const classificationBindingsReady = ref(true)
 let classificationRequestId = 0
 const editingId = ref<number | null>(null)
-// 表单在列表下方，编辑时用于滚动定位到表单。
-const formPanel = ref<HTMLElement | null>(null)
+// 新增与编辑共用同一个弹窗。
+const formVisible = ref(false)
 
 // 沿用现有变量和方法名，统一管理提示计时及页面卸载清理。
 const {
@@ -164,6 +166,32 @@ function resetForm() {
   })
 }
 
+/** 打开新增窗口，清除上一次编辑内容。 */
+function startCreate() {
+  if (saving.value) return
+
+  resetForm()
+  errorMessage.value = ''
+  formVisible.value = true
+}
+
+/** 取消或关闭时，让未返回的分类绑定请求失效。 */
+function closeForm() {
+  if (saving.value) return
+
+  formVisible.value = false
+  resetForm()
+  errorMessage.value = ''
+}
+
+/** 右上角关闭按钮、Esc 与取消按钮使用相同清理逻辑。 */
+function beforeFormClose(done: () => void) {
+  if (saving.value) return
+
+  closeForm()
+  done()
+}
+
 /** 将景点数据填入编辑表单。 */
 async function startEdit(spot: AdminScenicSpot) {
   if (saving.value) return
@@ -173,6 +201,7 @@ async function startEdit(spot: AdminScenicSpot) {
   errorMessage.value = ''
 
   editingId.value = spot.id
+  formVisible.value = true
 
   // 先加载景点基本信息
   Object.assign(form, {
@@ -226,12 +255,6 @@ async function startEdit(spot: AdminScenicSpot) {
       '景点分类和标签加载失败',
     )
   }
-
-  // 滚动到编辑表单位置
-  formPanel.value?.scrollIntoView({
-    behavior: 'smooth',
-    block: 'start',
-  })
 }
 
 /** 保存新增或编辑结果。 */
@@ -320,6 +343,9 @@ async function saveSpot() {
     // 基本信息、分类、标签都保存成功后，才显示整体成功。
     showSuccess('景点及分类、标签保存成功')
     resetForm()
+    formVisible.value = false
+    resetForm()
+    await loadScenicSpots()
     await loadScenicSpots()
   } catch (error: unknown) {
     const stageMessages = {
@@ -393,286 +419,373 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="page admin-page">
-    <nav class="page-navigation">
-      <RouterLink to="/">
-        景点首页
-      </RouterLink>
+  <AdminLayout title="景点管理" class="scenic-admin-layout">
+    <div class="admin-page scenic-list-page">
+    
+      <header class="admin-page-intro">
+        <h1>景点管理</h1>
+        <p>维护景点信息、分类与标签，并管理景点上下架状态。</p>
+      </header>
 
-      <RouterLink to="/admin/scenic-categories">
-        分类管理
-      </RouterLink>
+      <!-- 成功提示：显示在屏幕中央并自动消失 -->
+      <MessageToast :message="successMessage" />
 
-      <RouterLink to="/admin/scenic-tags">
-        标签管理
-      </RouterLink>
-    </nav>
+      <!-- 错误信息仍显示在页面顶部，方便用户查看 -->
+      <p v-if="errorMessage && !formVisible" class="error" role="alert">
+        {{ errorMessage }}
+      </p>
 
-    <h1>管理员景点管理</h1>
+      <section class="panel spot-list-panel">
 
-    <!-- 成功提示：显示在屏幕中央并自动消失 -->
-    <MessageToast :message="successMessage" />
+        <form
+          class="filter-form"
+          @submit.prevent="reloadFromFirstPage"
+        >
+          <input
+            v-model="searchCity"
+            type="search"
+            aria-label="按城市查询"
+            placeholder="按城市查询"
+          >
 
-    <!-- 错误信息仍显示在页面顶部，方便用户查看 -->
-    <p v-if="errorMessage" class="error" role="alert">
-      {{ errorMessage }}
-    </p>
+          <input
+            v-model="searchKeyword"
+            type="search"
+            aria-label="按名称或关键词查询"
+            placeholder="按名称或关键词查询"
+          >
 
-    <section class="panel">
-      <h2>景点列表</h2>
+          <button type="submit" class="btn btn-primary" :disabled="loading">
+            查询
+          </button>
 
-      <form
-        class="filter-form"
-        @submit.prevent="reloadFromFirstPage"
+          <button
+            type="button"
+            class="btn btn-secondary"
+            :disabled="loading"
+            @click="resetSearch"
+          >
+            重置
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary create-spot-button"
+            :disabled="saving"
+            @click="startCreate"
+          >
+            ＋ 新增景点
+          </button>
+        </form>
+
+        <p v-if="loading" class="admin-list-state" role="status">
+          正在加载景点列表...
+        </p>
+
+        <p v-else-if="scenicSpots.length === 0" class="admin-list-state">
+          {{
+            errorMessage
+              ? '当前没有可展示的景点，请查看上方错误提示并重试。'
+              : appliedCity || appliedKeyword
+                ? '没有找到符合条件的景点，请调整查询条件。'
+                : '暂无景点，可在下方新增。'
+          }}
+        </p>
+
+        <div v-else class="table-wrapper">
+          <table :style="{ '--spot-row-count': scenicSpots.length }">
+            <thead>
+              <tr>
+                <th>名称</th>
+                <th>城市</th>
+                <th>开放时间</th>
+                <th>浏览量</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr
+                v-for="spot in scenicSpots"
+                :key="spot.id"
+              >
+                <td>{{ spot.name }}</td>
+                <td>{{ spot.city }}</td>
+                <td>
+                  <span
+                    class="opening-hours-text"
+                    :title="spot.openingHours || '未填写'"
+                  >
+                    {{ spot.openingHours || '未填写' }}
+                  </span>
+                </td>
+                <td>{{ spot.viewCount }}</td>
+                <td>
+                  <span
+                    :class="
+                      spot.status === 'ON_SALE'
+                        ? 'status-on'
+                        : 'status-off'
+                    "
+                  >
+                    {{ spot.status === 'ON_SALE' ? '上架' : '下架' }}
+                  </span>
+                </td>
+                <td class="actions">
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    @click="startEdit(spot)"
+                  >
+                    编辑
+                  </button>
+
+                  <button
+                    v-if="spot.status === 'ON_SALE'"
+                    type="button"
+                    class="btn btn-danger"
+                    @click="takeOffline(spot)"
+                  >
+                    下架
+                  </button>
+
+                  <button
+                    v-else
+                    type="button"
+                    class="btn btn-secondary"
+                    @click="putOnline(spot)"
+                  >
+                    上架
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <PaginationBar
+          v-if="!loading && total > 0"
+          v-model:page-size="pageSize"
+          :page="page"
+          :pages="pages"
+          :total="total"
+          :loading="loading"
+          @page-change="changePage"
+          @size-change="changePageSize"
+        />
+      </section>
+
+      <ElDialog
+        v-model="formVisible"
+        :title="editingId === null ? '新增景点' : '编辑景点'"
+        width="min(900px, calc(100vw - 32px))"
+        top="5vh"
+        :close-on-click-modal="false"
+        :close-on-press-escape="!saving"
+        :show-close="!saving"
+        :before-close="beforeFormClose"
       >
-        <input
-          v-model="searchCity"
-          type="search"
-          aria-label="按城市查询"
-          placeholder="按城市查询"
-        >
+        <!-- 保留管理表单的公共样式作用域。 -->
+        <section class="admin-page">
+          <div class="panel">
+            <p v-if="errorMessage" class="error-message" role="alert">
+              {{ errorMessage }}
+            </p>
 
-        <input
-          v-model="searchKeyword"
-          type="search"
-          aria-label="按名称或关键词查询"
-          placeholder="按名称或关键词查询"
-        >
+            <form class="spot-form" @submit.prevent="saveSpot">
+              <!-- 保存期间统一禁用输入和按钮，保持本次提交内容稳定。 -->
+              <fieldset class="spot-form-fields" :disabled="saving">
+                <h3 class="form-section-title">基本信息</h3>
+                <label>
+                  <span>景点名称<span class="required-mark" aria-hidden="true">*</span></span>
+                  <input
+                    v-model="form.name"
+                    required
+                    maxlength="100"
+                  >
+                </label>
 
-        <button type="submit" class="btn btn-primary" :disabled="loading">
-          查询
-        </button>
+                <label>
+                  <span>城市<span class="required-mark" aria-hidden="true">*</span></span>
+                  <input
+                    v-model="form.city"
+                    required
+                    maxlength="50"
+                  >
+                </label>
 
-        <button
-          type="button"
-          class="btn btn-secondary"
-          :disabled="loading"
-          @click="resetSearch"
-        >
-          重置
-        </button>
-      </form>
+                <label>
+                  简介
+                  <textarea
+                    v-model="form.description"
+                    maxlength="500"
+                  />
+                </label>
 
-      <p v-if="loading">
-        正在加载...
-      </p>
+                <label>
+                  详细描述
+                  <textarea v-model="form.detail" />
+                </label>
 
-      <p v-else-if="scenicSpots.length === 0">
-        暂无景点数据。
-      </p>
+                <h3 class="form-section-title">游览信息</h3>
+                <label>
+                  开放时间
+                  <input
+                    v-model="form.openingHours"
+                    maxlength="255"
+                  >
+                </label>
 
-      <div v-else class="table-wrapper">
-        <table>
-          <thead>
-            <tr>
-              <th>名称</th>
-              <th>城市</th>
-              <th>状态</th>
-              <th>浏览量</th>
-              <th>操作</th>
-            </tr>
-          </thead>
+                <label>
+                  推荐游玩时长（分钟）
+                  <input
+                    v-model.number="form.suggestedMinutes"
+                    type="number"
+                    min="1"
+                  >
+                </label>
 
-          <tbody>
-            <tr
-              v-for="spot in scenicSpots"
-              :key="spot.id"
-            >
-              <td>{{ spot.name }}</td>
-              <td>{{ spot.city }}</td>
-              <td>
-                <span
-                  :class="
-                    spot.status === 'ON_SALE'
-                      ? 'status-on'
-                      : 'status-off'
-                  "
-                >
-                  {{ spot.status === 'ON_SALE' ? '上架' : '下架' }}
-                </span>
-              </td>
-              <td>{{ spot.viewCount }}</td>
-              <td class="actions">
-                <button
-                  type="button"
-                  class="btn btn-secondary"
-                  @click="startEdit(spot)"
-                >
-                  编辑
-                </button>
+                <label class="spot-address-field">
+                  地址
+                  <input
+                    v-model="form.address"
+                    maxlength="255"
+                  >
+                </label>
 
-                <button
-                  v-if="spot.status === 'ON_SALE'"
-                  type="button"
-                  class="btn btn-danger"
-                  @click="takeOffline(spot)"
-                >
-                  下架
-                </button>
+                <div class="spot-cover-field">
+                  <label>
+                    封面图片 URL
+                    <input
+                      v-model="form.coverImageUrl"
+                      maxlength="500"
+                      placeholder="输入图片地址，下方显示预览"
+                    >
+                  </label>
 
-                <button
-                  v-else
-                  type="button"
-                  class="btn btn-secondary"
-                  @click="putOnline(spot)"
-                >
-                  上架
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <PaginationBar
-        v-if="!loading && total > 0"
-        v-model:page-size="pageSize"
-        :page="page"
-        :pages="pages"
-        :total="total"
-        :loading="loading"
-        @page-change="changePage"
-        @size-change="changePageSize"
-      />
-    </section>
+                  <ElImage
+                    v-if="form.coverImageUrl.trim()"
+                    :key="form.coverImageUrl.trim()"
+                    class="spot-cover-preview"
+                    :src="form.coverImageUrl.trim()"
+                    fit="cover"
+                  >
+                    <template #placeholder>
+                      <div class="spot-cover-placeholder">图片加载中…</div>
+                    </template>
+                    <template #error>
+                      <div class="spot-cover-placeholder">
+                        图片暂时无法显示，请检查地址
+                      </div>
+                    </template>
+                  </ElImage>
+                  <div v-else class="spot-cover-preview">
+                    <div class="spot-cover-placeholder">添加图片，让景点更直观</div>
+                  </div>
+                </div>
 
-    <section ref="formPanel" class="panel">
-      <h2>
-        {{ editingId === null ? '新增景点' : '编辑景点' }}
-      </h2>
+                <h3 class="form-section-title">分类与标签</h3>
+                <label>
+                  所属分类
+                  <select v-model="form.categoryId">
+                    <option :value="null">
+                      未选择分类
+                    </option>
+                    <option
+                      v-for="category in categories"
+                      :key="category.id"
+                      :value="category.id"
+                    >
+                      {{ category.name }}
+                    </option>
+                  </select>
+                </label>
 
-      <form class="spot-form" @submit.prevent="saveSpot">
-        <!-- 保存期间统一禁用输入和按钮，保持本次提交内容稳定。 -->
-        <fieldset class="spot-form-fields" :disabled="saving">
-          <label>
-            <span>景点名称<span class="required-mark" aria-hidden="true">*</span></span>
-            <input
-              v-model="form.name"
-              required
-              maxlength="100"
-            >
-          </label>
+                <div class="tag-field">
+                  <p id="scenic-tags-label" class="tag-field-title">
+                    景点标签（可多选）
+                  </p>
+                  <div
+                    class="tag-options"
+                    role="group"
+                    aria-labelledby="scenic-tags-label"
+                  >
+                    <label
+                      v-for="tag in tags"
+                      :key="tag.id"
+                      class="tag-option"
+                      :class="{ 'is-selected': form.tagIds.includes(tag.id) }"
+                    >
+                      <input
+                        v-model="form.tagIds"
+                        type="checkbox"
+                        :value="tag.id"
+                      >
+                      <span>{{ tag.name }}</span>
+                    </label>
+                    <p v-if="tags.length === 0" class="tag-empty">
+                      暂无可选标签
+                    </p>
+                  </div>
+                </div>
 
-          <label>
-            <span>城市<span class="required-mark" aria-hidden="true">*</span></span>
-            <input
-              v-model="form.city"
-              required
-              maxlength="50"
-            >
-          </label>
+                <div class="form-actions">
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                    :disabled="
+                      saving ||
+                      !classificationOptionsReady ||
+                      !classificationBindingsReady
+                    "
+                  >
+                    {{ saving ? '保存中...' : '保存景点' }}
+                  </button>
 
-          <label>
-            简介
-            <textarea
-              v-model="form.description"
-              maxlength="500"
-            />
-          </label>
-
-          <label>
-            详细描述
-            <textarea v-model="form.detail" />
-          </label>
-
-          <label>
-            地址
-            <input
-              v-model="form.address"
-              maxlength="255"
-            >
-          </label>
-
-          <label>
-            开放时间
-            <input
-              v-model="form.openingHours"
-              maxlength="255"
-            >
-          </label>
-
-          <label>
-            推荐游玩时长（分钟）
-            <input
-              v-model.number="form.suggestedMinutes"
-              type="number"
-              min="1"
-            >
-          </label>
-
-          <label>
-            封面图片 URL
-            <input
-              v-model="form.coverImageUrl"
-              maxlength="500"
-            >
-          </label>
-
-          <label>
-            所属分类
-            <select v-model="form.categoryId">
-              <option :value="null">
-                未选择分类
-              </option>
-              <option
-                v-for="category in categories"
-                :key="category.id"
-                :value="category.id"
-              >
-                {{ category.name }}
-              </option>
-            </select>
-          </label>
-
-          <label>
-            景点标签
-            <select
-              v-model="form.tagIds"
-              multiple
-              size="5"
-            >
-              <option
-                v-for="tag in tags"
-                :key="tag.id"
-                :value="tag.id"
-              >
-                {{ tag.name }}
-              </option>
-            </select>
-
-            <small>
-              按住 Ctrl 点击可选择多个或取消标签
-            </small>
-          </label>
-
-          <div class="form-actions">
-            <button
-              type="submit"
-              class="btn btn-primary"
-              :disabled="
-                saving ||
-                !classificationOptionsReady ||
-                !classificationBindingsReady
-              "
-            >
-              {{ saving ? '保存中...' : '保存景点' }}
-            </button>
-
-            <button
-              v-if="editingId !== null"
-              type="button"
-              class="btn btn-secondary"
-              @click="resetForm"
-            >
-              取消编辑
-            </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    :disabled="saving"
+                    @click="closeForm"
+                  >
+                    取消
+                  </button>
+                </div>
+              </fieldset>
+            </form>
           </div>
-        </fieldset>
-      </form>
-    </section>
-  </main>
+        </section>
+      </ElDialog>
+    </div>
+  </AdminLayout>
 </template>
 
 <style scoped>
+/* 景点筛选：城市简短，关键词保留更多输入空间。 */
+.filter-form {
+  align-items: center;
+  padding: 0.75rem;
+  margin-bottom: 1rem;
+  border-radius: 0.5rem;
+  background: var(--color-admin-surface-soft);
+}
+
+.filter-form input:first-child {
+  flex: 0 1 180px;
+}
+
+.filter-form input:nth-child(2) {
+  flex: 1 1 260px;
+  max-width: 480px;
+}
+
+.filter-form .btn {
+  flex-shrink: 0;
+}
+
+.filter-form .create-spot-button {
+  margin-left: auto;
+}
+
 .spot-form {
   display: flex;
   flex-wrap: wrap;
@@ -693,8 +806,50 @@ onMounted(async () => {
   display: contents;
 }
 
-select[multiple] {
-  min-height: 8rem;
+.tag-field {
+  flex: 1 1 45%;
+  min-width: 0;
+}
+
+.tag-field-title {
+  margin: 0 0 0.5rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.tag-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.spot-form .tag-option {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.spot-form .tag-option.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.tag-option input[type='checkbox'] {
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-primary);
+}
+
+.tag-empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
 }
 
 /* 表单操作区在 flex 布局中独占一行。 */
@@ -717,19 +872,332 @@ tbody td:first-child {
   white-space: normal;
 }
 
+th:first-child {
+  width: 24%;
+}
+
 th:nth-child(2) {
-  width: 180px;
+  width: 12%;
 }
 
 th:nth-child(3) {
-  width: 160px;
+  width: 28%;
 }
 
 th:nth-child(4) {
-  width: 160px;
+  width: 10%;
+}
+
+th:nth-child(5) {
+  width: 10%;
 }
 
 th:last-child {
-  width: 240px;
+  width: 16%;
+}
+
+/* 开放时间较长时省略，悬停可查看完整内容。 */
+.admin-page th:nth-child(3),
+.admin-page td:nth-child(3) {
+  text-align: center;
+}
+
+.opening-hours-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+/* 名称与城市居中，与其他列保持一致。 */
+.admin-page th:first-child,
+.admin-page td:first-child,
+.admin-page th:nth-child(2),
+.admin-page td:nth-child(2) {
+  text-align: center;
+}
+
+/* 浏览量居中，与状态列保持清晰间隔。 */
+.admin-page th:nth-child(4),
+.admin-page td:nth-child(4) {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 景点列表：标题清晰，八条数据保持适中的阅读密度。 */
+.spot-list-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.spot-list-heading h2 {
+  margin: 0;
+}
+
+.spot-list-heading p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.admin-page .spot-list-panel th,
+.admin-page .spot-list-panel td {
+  padding: 0.4rem 0.75rem;
+  font-size: var(--font-size-small);
+}
+
+.admin-page .spot-list-panel td:first-child {
+  font-weight: 500;
+}
+
+/* 状态标签：与操作按钮区分，保持适度强调。 */
+.status-on,
+.status-off {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.35rem;
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.status-on {
+  background: var(--color-primary-soft);
+}
+
+.status-off {
+  background: var(--color-danger-soft);
+}
+
+/* 分组标题独占一行，蓝色短线与管理端主色呼应。 */
+.spot-form .form-section-title {
+  display: flex;
+  align-items: center;
+  flex: 0 0 100%;
+  gap: 0.6rem;
+  margin: 0.5rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.spot-form .form-section-title::before {
+  content: '';
+  width: 3px;
+  height: 1rem;
+  border-radius: 2px;
+  background: var(--color-primary);
+}
+
+.spot-form .form-section-title:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* 封面独占一行，地址与预览并排展示。 */
+.spot-cover-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: center;
+  gap: 1.5rem;
+  flex: 0 0 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-admin-surface-soft);
+}
+
+.spot-form .spot-cover-field > label {
+  min-width: 0;
+  align-self: center;
+}
+
+.spot-cover-preview {
+  display: block;
+  width: 100%;
+  height: 160px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-admin-surface-soft);
+}
+
+.spot-cover-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+/* 地址放在时间信息与封面之间，独占一行。 */
+.spot-form .spot-address-field {
+  flex: 0 0 100%;
+}
+
+/* 缩减列表上下留白，让分页更早出现在视口内。 */
+.admin-page .spot-list-panel {
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+
+.spot-list-panel .spot-list-heading {
+  margin-bottom: 0.75rem;
+}
+
+.admin-page .spot-list-panel :deep(.pagination-bar) {
+  margin-top: 0.75rem;
+  gap: 0.65rem;
+  font-size: var(--font-size-small);
+}
+
+/* 标题与新增按钮合为一行，减少列表上方的高度。 */
+.spot-list-panel .spot-list-heading {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.spot-list-heading h1 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-subtitle);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* 桌面端：列表占据剩余窗口高度，分页始终位于卡片底部。 */
+@media (min-width: 1100px) and (min-height: 650px) {
+  .scenic-admin-layout {
+    height: 100dvh;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .scenic-admin-layout :deep(.admin-workspace) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .scenic-admin-layout :deep(.admin-topbar) {
+    flex-shrink: 0;
+  }
+
+  .scenic-admin-layout :deep(.admin-content) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* 专用类只加在列表外层，不影响弹窗里的 admin-page。 */
+  .scenic-list-page {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .scenic-list-page > .admin-page-intro,
+  .scenic-list-page > .error {
+    flex-shrink: 0;
+  }
+
+  .scenic-list-page > .spot-list-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+
+  .spot-list-panel > .spot-list-heading,
+  .spot-list-panel > .filter-form,
+  .spot-list-panel > :deep(.pagination-bar) {
+    flex-shrink: 0;
+  }
+
+/* 表格占据剩余空间，分页保持在卡片底部。 */
+.spot-list-panel > .table-wrapper {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* 表头与数据区分别分配高度，避免原生表格拉伸造成重叠。 */
+.admin-page .spot-list-panel table {
+  display: grid;
+  grid-template-rows: 40px minmax(0, 1fr);
+  height: 100%;
+  min-height: calc(40px + var(--spot-row-count) * 46px);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.spot-list-panel thead {
+  display: block;
+  min-height: 0;
+}
+
+.spot-list-panel tbody {
+  display: grid;
+  grid-template-rows: repeat(
+    var(--spot-row-count),
+    minmax(46px, 1fr)
+  );
+  min-height: 0;
+}
+
+/* 表头和数据行使用完全相同的列宽。 */
+.spot-list-panel tr {
+  display: grid;
+  grid-template-columns: 24% 12% 28% 10% 10% 16%;
+  min-width: 0;
+}
+
+.spot-list-panel thead tr {
+  height: 100%;
+}
+
+/* 单元格内容居中，分隔线位于整行底部。 */
+.admin-page .spot-list-panel th,
+.admin-page .spot-list-panel td {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.admin-page .spot-list-panel td.actions {
+  display: flex;
+}
+
+.spot-list-panel .opening-hours-text {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.spot-list-panel th {
+  background: var(--color-admin-surface-soft);
+}
+
+  /* 加载中或没有结果时，分页仍靠近卡片底部。 */
+  .spot-list-panel > .admin-list-state {
+    flex: 1;
+  }
 }
 </style>

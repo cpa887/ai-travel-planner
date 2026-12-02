@@ -47,9 +47,9 @@ const role = computed(() =>
   padding: 0.85rem 1.5rem;
   border-radius: 0.6rem;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   text-align: center;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+  box-shadow: var(--shadow-toast);
   pointer-events: none;
 }
 
@@ -59,7 +59,7 @@ const role = computed(() =>
   border-radius: 0.8rem;
   background: var(--color-success);
   box-shadow: 0 16px 40px var(--color-success-shadow-strong);
-  color: #fff;
+  color: var(--color-on-success);
   font-weight: 700;
 }
 
@@ -69,7 +69,7 @@ const role = computed(() =>
   border-radius: 0.85rem;
   background: var(--color-danger);
   box-shadow: 0 18px 45px var(--color-danger-shadow-strong);
-  color: #fff;
+  color: var(--color-on-danger);
   font-size: var(--font-size-body);
   font-weight: 700;
   text-align: center;

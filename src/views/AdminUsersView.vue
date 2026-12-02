@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import AdminLayout from '../components/AdminLayout.vue'
 import {
   deleteAdminUser,
   fetchAdminUser,
@@ -61,6 +61,11 @@ function resetSearch() {
 }
 
 async function viewUser(user: AdminUser) {
+  // 再次点击当前用户时收起详情，不重复请求。
+  if (selectedUser.value?.id === user.id) {
+    selectedUser.value = null
+    return
+  }
   try {
     const response = await fetchAdminUser(user.id)
     selectedUser.value = response.data
@@ -128,19 +133,14 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="admin-users-page">
-    <nav class="page-nav">
-      <RouterLink to="/" class="btn btn-primary">返回</RouterLink>
-    </nav>
+  <AdminLayout title="用户管理">
+    <div class="admin-users-page">
 
-    <header class="page-intro">
-      <div>
-        <span class="eyebrow">TRAVEL · ADMIN</span>
-        <h1>用户管理</h1>
-        <p>查看普通用户并管理账号状态。</p>
-      </div>
+    <header class="admin-page-intro">
+      <h1>用户管理</h1>
+      <p>查看普通用户并管理账号状态。</p>
     </header>
-
+    <section class="users-panel" aria-label="用户查询与管理">
     <section class="toolbar">
       <input
         v-model="keyword"
@@ -168,7 +168,8 @@ onMounted(() => {
 
     <p
       v-if="loading"
-      class="state-message"
+      class="admin-list-state"
+      role="status"
     >
       正在加载用户列表...
     </p>
@@ -176,6 +177,7 @@ onMounted(() => {
     <p
       v-else-if="errorMessage"
       class="error-message"
+      role="alert"
     >
       {{ errorMessage }}
     </p>
@@ -183,6 +185,7 @@ onMounted(() => {
     <section
       v-else
       class="content-grid"
+      :class="{ 'content-grid--full': !selectedUser }"
     >
       <div class="table-card">
         <table>
@@ -200,6 +203,7 @@ onMounted(() => {
             <tr
               v-for="user in users"
               :key="user.id"
+              :class="{ 'is-selected': selectedUser?.id === user.id }"
             >
               <td>{{ user.username }}</td>
               <td>{{ user.nickname }}</td>
@@ -218,10 +222,12 @@ onMounted(() => {
               <td class="actions">
                 <button
                   type="button"
-                  class="btn btn-secondary"
+                  class="btn"
+                  :class="selectedUser?.id === user.id ? 'btn-primary' : 'btn-secondary'"
+                  :aria-expanded="selectedUser?.id === user.id"
                   @click="viewUser(user)"
                 >
-                  查看
+                  {{ selectedUser?.id === user.id ? '收起' : '查看' }}
                 </button>
 
                 <button
@@ -268,7 +274,9 @@ onMounted(() => {
         v-if="selectedUser"
         class="detail-card"
       >
-        <h2>用户详情</h2>
+        <div class="detail-card-header">
+          <h2>用户详情</h2>
+        </div>
 
         <dl>
           <div>
@@ -300,55 +308,43 @@ onMounted(() => {
         </dl>
       </aside>
     </section>
+    </section>
 
     <MessageToast :message="message" variant="primary" />
-  </main>
+    </div>
+  </AdminLayout>
 </template>
 
 <style scoped>
 .admin-users-page {
-  width: min(100% - 2rem, 1180px);
-  margin: 0 auto;
-  padding: 2rem 0 4rem;
+  min-width: 0;
   color: var(--color-text);
 }
 
-.page-nav {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 2rem;
-}
-
-.eyebrow {
-  color: var(--color-primary);
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  letter-spacing: 0.16em;
-}
-
-h1 {
-  margin: 0.5rem 0;
-  font-size: var(--font-size-display);
-}
-
-.page-intro p {
-  color: var(--color-text-muted);
-}
-
+/* 搜索栏嵌入列表卡片，使用统一的辅助底色。 */
 .toolbar {
   display: flex;
-  align-items: stretch;
-  gap: 0.75rem;
-  width: calc(100% - 300px - 2rem);
-  margin: 2rem 0 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-admin-surface-soft);
 }
 
 .toolbar input {
-  flex: 1;
+  flex: 1 1 240px;
   min-width: 0;
-  padding: 0.75rem 0.9rem;
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: 0.65rem 0.85rem;
   border: 1px solid var(--color-border-strong);
-  border-radius: 0.65rem;
+  border-radius: 0.5rem;
+  background: var(--color-control-background);
+  color: var(--color-text);
   font: inherit;
 }
 
@@ -368,14 +364,39 @@ h1 {
   gap: 1rem;
 }
 
+/* 未打开详情时，让用户表格占满内容区域。 */
+.content-grid--full {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .table-card,
 .detail-card {
+  min-width: 0;
   overflow: auto;
-  padding: 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 1rem;
-  background: #fff;
-  box-shadow: 0 12px 32px var(--color-primary-shadow);
+  padding: 1.25rem;
+  border: 1px solid var(--color-admin-panel-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-admin-panel);
+}
+
+/* 搜索、状态提示和列表放在同一张卡片内。 */
+.users-panel {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-admin-panel-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-admin-panel);
+}
+
+/* 表格沿用原有横向滚动能力，不再重复显示边框和内边距。 */
+.users-panel .table-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 table {
@@ -386,66 +407,132 @@ table {
 
 th,
 td {
-  padding: 0.85rem;
+  padding: 0.52rem 0.75rem;
   border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+th {
+  background: var(--color-admin-surface-soft);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+th:nth-child(4),
+td:nth-child(4),
+th:last-child,
+td:last-child {
   text-align: center;
 }
 
+tbody tr:hover {
+  background: var(--color-surface-soft);
+}
+
+/* 当前查看的用户：与右侧详情保持视觉关联。 */
+tbody tr.is-selected {
+  background: var(--color-accent-soft);
+}
+
+tbody tr.is-selected td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* 保留操作单元格的表格布局，按钮之间留出间距。 */
 .actions {
-  display: flex;
-  gap: 0.4rem;
-  justify-content: center;
   white-space: nowrap;
 }
 
-.detail-card h2 {
-  margin-top: 0;
+.actions .btn + .btn {
+  margin-left: 0.35rem;
 }
 
-dl {
+/* 用户状态：文字与底色共同表达，避免仅靠颜色区分。 */
+.status-on,
+.status-off {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.35rem;
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.status-on {
+  color: var(--color-accent-text);
+  background: var(--color-accent-soft);
+}
+
+.status-off {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.detail-card {
+  align-self: stretch;
+}
+
+.detail-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.detail-card-header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.detail-card dl {
   display: grid;
-  gap: 0.85rem;
+  gap: 1rem;
+  margin: 0;
 }
 
-dl div {
+.detail-card dl div {
   display: grid;
-  gap: 0.25rem;
+  min-width: 0;
+  gap: 0.35rem;
 }
 
-dt {
+.detail-card dt {
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
 }
 
-dd {
+.detail-card dd {
   margin: 0;
-  font-weight: 700;
-  white-space: normal;
+  color: var(--color-text);
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.empty-cell,
-.state-message {
+.empty-cell {
   padding: 2rem;
   color: var(--color-text-muted);
   text-align: center;
 }
 
-@media (max-width: 850px) {
-  .content-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .toolbar {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .toolbar input {
-    flex-basis: 180px;
-  }
-}
-
 .pagination-bar {
   margin-top: 1rem;
+}
+
+/* 每行上下各增加 1px，8 条数据合计增加约 16px。 */
+.table-card tbody td {
+  padding-block: calc(0.52rem + 1px);
 }
 </style>

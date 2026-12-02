@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import AdminLayout from '../components/AdminLayout.vue'
 import AdminEntityManager from '../components/AdminEntityManager.vue'
 
 // 分类管理复用公共的列表与表单流程。
@@ -31,23 +31,15 @@ const entityConfig = {
 </script>
 
 <template>
-  <main class="page admin-page">
-    <nav class="page-navigation">
-      <RouterLink to="/">
-        景点首页
-      </RouterLink>
-
-      <RouterLink to="/admin/scenic-spots">
-        景点管理
-      </RouterLink>
-
-      <RouterLink to="/admin/scenic-tags">
-        标签管理
-      </RouterLink>
-    </nav>
-
-    <h1>景点分类管理</h1>
-
-    <AdminEntityManager :config="entityConfig" />
-  </main>
+  <AdminLayout title="分类管理">
+    <div class="admin-page admin-page--compact">
+      <header class="admin-page-intro">
+        <h1>景点分类管理</h1>
+        <p>维护景点分类，便于按类型整理和筛选目的地。</p>
+      </header>
+      <AdminEntityManager :config="entityConfig" />
+    </div>
+  </AdminLayout>
 </template>
+
+

@@ -1,14 +1,29 @@
 <script setup lang="ts">
 import { RouterLink, useRouter } from 'vue-router'
+import {
+  ElAvatar,
+  ElDropdown,
+  ElDropdownMenu,
+  ElDropdownItem,
+} from 'element-plus'
 import { useAuthStore } from '../stores/auth'
 
+// 默认退出到登录页；个人中心可保留返回首页的行为。
+const props = withDefaults(
+  defineProps<{
+    logoutTo?: string
+  }>(),
+  {
+    logoutTo: '/login',
+  },
+)
 const authStore = useAuthStore()
 const router = useRouter()
 
 // 沿用首页现有退出流程。
 function handleLogout() {
   authStore.logout()
-  void router.push('/login')
+  void router.push(props.logoutTo)
 }
 </script>
 
@@ -39,10 +54,30 @@ function handleLogout() {
           <RouterLink to="/admin/users">用户管理</RouterLink>
         </template>
 
-        <RouterLink to="/profile">个人信息</RouterLink>
-        <button class="logout-button" type="button" @click="handleLogout">
-          退出登录
-        </button>
+        <ElDropdown class="account-menu" trigger="click">
+          <button type="button" class="account-trigger" aria-label="打开账户菜单">
+            <ElAvatar
+              class="account-avatar"
+              :size="30"
+              :src="authStore.user?.avatarUrl || undefined"
+            >
+              {{ (authStore.user?.nickname || authStore.user?.username || '旅').slice(0, 1) }}
+            </ElAvatar>
+            <span class="account-name">
+              {{ authStore.user?.nickname || authStore.user?.username || '账户' }}
+            </span>
+          </button>
+          <template #dropdown>
+            <ElDropdownMenu>
+              <ElDropdownItem @click="router.push('/profile')">
+                个人中心
+              </ElDropdownItem>
+              <ElDropdownItem divided @click="handleLogout">
+                退出登录
+              </ElDropdownItem>
+            </ElDropdownMenu>
+          </template>
+        </ElDropdown>
       </template>
 
       <template v-else>
@@ -113,8 +148,7 @@ function handleLogout() {
   gap: var(--space-1);
 }
 
-.header-nav a,
-.logout-button {
+.header-nav a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -133,8 +167,7 @@ function handleLogout() {
   transition: background-color 0.18s, color 0.18s;
 }
 
-.header-nav a:hover,
-.logout-button:hover {
+.header-nav a:hover {
   background: var(--color-surface-soft);
   color: var(--color-accent);
 }
@@ -145,8 +178,39 @@ function handleLogout() {
   font-weight: 600;
 }
 
-.logout-button {
+.account-menu {
   margin-left: auto;
+}
+
+.account-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+
+.account-trigger:hover {
+  background: var(--color-accent-soft);
+}
+
+.account-avatar {
+  background: var(--color-accent);
+  color: var(--color-on-primary);
+}
+
+.account-name {
+  max-width: 8rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .app-header a:focus-visible,

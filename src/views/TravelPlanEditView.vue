@@ -908,7 +908,10 @@ onUnmounted(() => {
 
 <template>
   <main class="edit-page">
-    <header class="editor-heading">
+    <header
+      class="editor-heading"
+      :class="{ 'editor-heading--plan': !isAiDraft }"
+    >
       <button
         class="btn btn-accent-secondary"
         type="button"
@@ -918,8 +921,8 @@ onUnmounted(() => {
       </button>
 
       <div class="editor-title">
-        <span class="editor-label" :class="{ 'editor-label--ai': isAiDraft }">
-          {{ isAiDraft ? 'AI 行程 · 临时草稿' : '我的旅行 · 行程安排' }}
+        <span v-if="isAiDraft" class="editor-label editor-label--ai">
+          AI 行程 · 临时草稿
         </span>
         <h1>{{ pageTitle }}</h1>
         <p>
@@ -964,7 +967,7 @@ onUnmounted(() => {
           class="form-fields"
           :disabled="saving || generatingDays"
         >
-          <section class="form-section">
+          <section class="form-section basic-info">
             <h2>基本信息</h2>
 
             <label>
@@ -1037,7 +1040,7 @@ onUnmounted(() => {
               </label>
             </div>
 
-            <label>
+            <label class="basic-notes">
               备注
               <textarea
                 v-model="form.description"
@@ -1093,9 +1096,17 @@ onUnmounted(() => {
                 v-for="(item, itemIndex) in day.items"
                 :key="itemIndex"
                 class="item-card"
+                :data-period="item.timePeriod"
               >
                 <div class="item-heading">
-                  <strong>安排 {{ itemIndex + 1 }}</strong>
+                  <strong class="period-heading">
+                    {{
+                      timePeriodOptions.find(
+                        option => option.value === item.timePeriod,
+                      )?.label || '待安排'
+                    }}
+                    <span>· 安排 {{ itemIndex + 1 }}</span>
+                  </strong>
                 </div>
 
                 <div class="item-row">
@@ -1328,13 +1339,16 @@ onUnmounted(() => {
             </article>
           </section>
 
-          <p v-if="isAiDraft" class="section-hint">
-            “保存修改”只更新临时草稿。<br />
-            “保存为我的旅游计划”会将已保存的草稿创建为正式计划。
-            <span v-if="hasUnsavedDraftChanges">
-              当前有未保存修改，请先保存修改。
-            </span>
-          </p>
+          <aside v-if="isAiDraft" class="draft-notice">
+            <strong>临时草稿与正式计划分开保存</strong>
+            <p>
+              “保存修改”只更新当前草稿；
+              “保存为我的旅游计划”会将已保存的草稿创建为正式计划。
+            </p>
+            <p v-if="hasUnsavedDraftChanges" class="draft-unsaved">
+              当前有未保存修改，请先点击“保存修改”。
+            </p>
+          </aside>
 
           <div class="form-actions">
             <button
@@ -1356,7 +1370,8 @@ onUnmounted(() => {
             </button>
 
             <button
-              class="btn btn-primary"
+              class="btn"
+              :class="isAiDraft ? 'btn-accent-secondary' : 'btn-accent'"
               type="submit"
               :disabled="saving"
             >
@@ -1366,7 +1381,7 @@ onUnmounted(() => {
             <!-- type="button" 避免触发表单的“保存修改”。 -->
             <button
               v-if="isAiDraft && !currentDraftSaved"
-              class="btn btn-primary"
+              class="btn btn-accent"
               type="button"
               :disabled="saving || generatingDays"
               @click="saveDraftAsPlan"
@@ -1376,7 +1391,7 @@ onUnmounted(() => {
 
             <button
               v-if="isAiDraft && currentDraftSaved"
-              class="btn btn-secondary"
+              class="btn btn-accent"
               type="button"
               @click="router.push({
                 name: 'my-plans-edit',
@@ -1395,421 +1410,4 @@ onUnmounted(() => {
   </main>
 </template>
 
-<style scoped>
-.edit-page {
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 2rem 1.25rem;
-  color: var(--color-text);
-}
-
-.section-title-row,
-.day-title,
-.item-heading,
-.form-actions,
-.item-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.section-hint {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
-  line-height: 1.6;
-}
-
-.form-fields {
-  display: grid;
-  gap: 1.25rem;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.form-section {
-  padding: 1.5rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.875rem;
-  background: #ffffff;
-}
-
-.form-section h2 {
-  margin: 0 0 1rem;
-  font-size: var(--font-size-subtitle);
-}
-
-.section-title-row h2 {
-  margin-bottom: 0.375rem;
-}
-
-.form-section label,
-.field-label {
-  display: grid;
-  gap: 0.375rem;
-  margin-bottom: 0.875rem;
-  color: var(--color-text-secondary);
-  font-weight: 500;
-  font-size: var(--font-size-small);
-}
-
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 0.8fr 1fr;
-  gap: 1rem;
-}
-
-.form-row > * {
-  min-width: 0;
-}
-
-input,
-select,
-textarea {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 0.5rem;
-  padding: 0.625rem 0.75rem;
-  color: var(--color-text);
-  background: #ffffff;
-  font: inherit;
-  font-weight: 400;
-}
-
-input:focus,
-select:focus,
-textarea:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-ring);
-}
-
-textarea {
-  resize: vertical;
-}
-
-.day-card {
-  margin-top: 1.25rem;
-  padding: 1.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.75rem;
-  background: #ffffff;
-}
-
-/* 天数不收缩、不换行，日期框使用独立宽度。 */
-.day-title {
-  flex-wrap: wrap;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.day-title .day-badge {
-  flex-shrink: 0;
-  margin: 0;
-  padding: 0.625rem 1rem;
-  border-radius: 0.625rem;
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-  font-size: 1.125rem;
-  white-space: nowrap;
-}
-
-.day-title .day-date {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  margin: 0;
-}
-
-.day-date span {
-  white-space: nowrap;
-}
-
-.day-date input {
-  width: 190px;
-}
-
-.day-description {
-  margin: 1rem 0;
-}
-
-.empty-day {
-  margin: 0 0 1rem;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
-}
-
-.item-card {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0 0 1rem;
-  padding: 1.125rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.625rem;
-  background: var(--color-surface-soft);
-}
-
-.item-heading {
-  margin-bottom: 0.125rem;
-}
-
-.item-row {
-  display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
-  align-items: start;
-  gap: 0.75rem;
-}
-
-.item-card label {
-  margin-bottom: 0;
-}
-
-.field-label {
-  margin-bottom: 0.375rem;
-}
-
-.scenic-picker {
-  min-width: 0;
-}
-
-.scenic-search-row {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.scenic-search-row input {
-  flex: 1;
-  width: 0;
-}
-
-.scenic-search-row button {
-  flex-shrink: 0;
-}
-
-.scenic-results {
-  margin-top: 0.5rem;
-  padding: 0.375rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.5rem;
-  background: #ffffff;
-}
-
-.scenic-result {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.625rem;
-  border: 0;
-  border-radius: 0.375rem;
-  color: var(--color-text);
-  text-align: left;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-
-.scenic-result:hover,
-.scenic-result:focus-visible {
-  background: var(--color-primary-soft);
-}
-
-.scenic-result small,
-.search-hint,
-.association-hint {
-  color: var(--color-text-muted);
-}
-
-.search-hint {
-  display: block;
-  padding: 0.5rem 0.625rem;
-}
-
-.association-hint {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  line-height: 1.6;
-}
-
-.small-button {
-  padding: 0.4375rem 0.75rem;
-}
-
-.item-actions,
-.form-actions {
-  justify-content: flex-end;
-  flex-wrap: wrap;
-}
-
-.state-message {
-  padding: 2.5rem;
-  text-align: center;
-}
-
-@media (max-width: 700px) {
-  .section-title-row {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .form-row,
-  .item-row {
-    grid-template-columns: 1fr;
-  }
-
-  .form-section {
-    padding: 1rem;
-  }
-
-  .day-card {
-    padding: 0.875rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .day-title .day-date {
-    width: 100%;
-  }
-
-  .day-date input {
-    flex: 1;
-    width: auto;
-  }
-
-  .scenic-search-row {
-    flex-direction: column;
-  }
-
-  .scenic-search-row input {
-    width: 100%;
-  }
-}
-
-.budget-input {
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-  min-height: 42px;
-  overflow: hidden;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 0.625rem;
-  background: #fff;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.budget-input:focus-within {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-ring);
-}
-
-.budget-input button {
-  flex: 0 0 64px;
-  padding: 0 0.625rem;
-  border: none;
-  border-radius: 0;
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  font: inherit;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.budget-input button:hover:not(:disabled) {
-  background: var(--color-primary-soft-hover);
-}
-
-.budget-input button:active:not(:disabled) {
-  background: var(--color-primary-border);
-}
-
-.budget-input button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -3px;
-}
-
-.budget-input button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.budget-input .budget-amount {
-  flex: 1;
-  width: 0;
-  min-width: 0;
-  margin: 0;
-  padding: 0.625rem 0.5rem;
-  border: none;
-  border-left: 1px solid var(--color-border);
-  border-right: 1px solid var(--color-border);
-  border-radius: 0;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  text-align: center;
-  outline: none;
-  box-shadow: none;
-  appearance: textfield;
-  -moz-appearance: textfield;
-}
-
-.budget-amount::-webkit-inner-spin-button,
-.budget-amount::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.editor-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4) var(--space-6);
-  margin-bottom: var(--space-8);
-  padding-bottom: var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.editor-title {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.editor-label {
-  color: var(--color-accent);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-}
-
-.editor-label--ai {
-  color: var(--color-ai);
-}
-
-.editor-title h1 {
-  margin: var(--space-2) 0;
-  color: var(--color-text);
-  font-size: var(--font-size-title);
-  line-height: 1.3;
-}
-
-.editor-title p {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-small);
-  line-height: 1.7;
-}
-
-@media (max-width: 700px) {
-  .editor-title {
-    flex-basis: 100%;
-    order: -1;
-  }
-}
-</style>
+<style scoped src="./TravelPlanEditView.css"></style>

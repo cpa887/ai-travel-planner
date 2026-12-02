@@ -2,6 +2,8 @@ package com.example.backend.entity;
 
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 
 /**
@@ -12,7 +14,8 @@ import lombok.Data;
 @Data
 @TableName("scenic_spot_category")
 public class ScenicSpotCategory {
-  @TableField("scenic_spot_id")
+  // 使用关联景点的 ID 作为主键，由业务代码传入，不自动生成。
+  @TableId(value = "scenic_spot_id", type = IdType.INPUT)
   private Long scenicSpotId; // 景点 ID。
   @TableField("category_id")
   private Long categoryId; // 分类 ID。

@@ -271,135 +271,143 @@ onMounted(loadEntities)
   <MessageToast :message="successMessage" />
   <MessageToast :message="errorToastMessage" variant="danger" />
 
-  <section class="panel">
-    <h2>{{ config.listTitle }}</h2>
+  <div class="entity-workspace">
+    <section class="panel" :aria-label="config.listTitle">
 
-    <form class="filter-form" @submit.prevent="searchEntities">
-      <input
-        v-model="searchName"
-        type="search"
-        :placeholder="config.searchPlaceholder"
-        :aria-label="config.searchLabel"
-        maxlength="100"
-      >
-
-      <button type="submit" class="btn btn-primary" :disabled="loading">
-        查询
-      </button>
-
-      <button
-        type="button"
-        class="btn btn-secondary"
-        :disabled="loading"
-        @click="resetSearch"
-      >
-        重置
-      </button>
-    </form>
-
-    <p v-if="loading">
-      正在加载...
-    </p>
-
-    <p v-else-if="entities.length === 0">
-      {{ appliedName ? config.noMatchText : config.emptyText }}
-    </p>
-
-    <div v-else class="table-wrapper">
-      <table class="entity-table">
-        <thead>
-          <tr>
-            <th>名称</th>
-            <th>描述</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          <tr
-            v-for="entity in entities"
-            :key="entity.id"
-          >
-            <td>{{ entity.name }}</td>
-            <td>{{ entity.description || '—' }}</td>
-            <td class="actions">
-              <button
-                type="button"
-                class="btn btn-secondary"
-                @click="startEdit(entity)"
-              >
-                编辑
-              </button>
-
-              <button
-                type="button"
-                class="btn btn-danger"
-                @click="deleteEntity(entity)"
-              >
-                删除
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- 分页入口不依赖当前页是否有记录。 -->
-    <PaginationBar
-      v-if="!loading && total > 0"
-      v-model:page-size="pageSize"
-      :page="page"
-      :pages="pages"
-      :total="total"
-      :loading="loading"
-      @page-change="changePage"
-      @size-change="changePageSize"
-    />
-  </section>
-
-  <section ref="formPanel" class="panel">
-    <h2>
-      {{ editingId === null ? config.createTitle : config.editTitle }}
-    </h2>
-
-    <form class="entity-form" @submit.prevent="saveEntity">
-      <label>
-        <span>{{ config.nameLabel }}<span class="required-mark" aria-hidden="true">*</span></span>
-
+      <form class="filter-form entity-filter" @submit.prevent="searchEntities">
         <input
-          v-model="form.name"
-          required
+          v-model="searchName"
+          type="search"
+          :placeholder="config.searchPlaceholder"
+          :aria-label="config.searchLabel"
           maxlength="100"
         >
-      </label>
 
-      <label>
-        {{ config.descriptionLabel }}
-
-        <textarea
-          v-model="form.description"
-          maxlength="500"
-        />
-      </label>
-
-      <div class="form-actions">
-        <button
-          type="submit"
-          class="btn btn-primary"
-          :disabled="saving"
-        >
-          {{ saving ? '保存中...' : config.saveButtonText }}
+        <button type="submit" class="btn btn-primary" :disabled="loading">
+          查询
         </button>
 
         <button
-          v-if="editingId !== null"
           type="button"
           class="btn btn-secondary"
-          @click="resetForm"
+          :disabled="loading"
+          @click="resetSearch"
         >
-          取消编辑
+          重置
         </button>
+      </form>
+
+      <p v-if="loading" class="admin-list-state" role="status">
+        正在加载...
+      </p>
+
+      <p v-else-if="errorMessage" class="error-message" role="alert">
+        {{ errorMessage }}
+        请点击上方“查询”重试。
+      </p>
+
+      <p v-else-if="entities.length === 0" class="admin-list-state">
+        {{ appliedName ? config.noMatchText : config.emptyText }}
+      </p>
+
+      <div v-else class="table-wrapper">
+        <table class="entity-table">
+          <thead>
+            <tr>
+              <th>名称</th>
+              <th>描述</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <tr
+              v-for="entity in entities"
+              :key="entity.id"
+            >
+              <td>{{ entity.name }}</td>
+              <td>
+                <p class="entity-description">{{ entity.description || '—' }}</p>
+              </td>
+              <td class="actions">
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  @click="startEdit(entity)"
+                >
+                  编辑
+                </button>
+
+                <button
+                  type="button"
+                  class="btn btn-danger"
+                  @click="deleteEntity(entity)"
+                >
+                  删除
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-    </form>
-  </section>
+
+      <!-- 分页入口不依赖当前页是否有记录。 -->
+      <PaginationBar
+        v-if="!loading && total > 0"
+        v-model:page-size="pageSize"
+        :page="page"
+        :pages="pages"
+        :total="total"
+        :loading="loading"
+        @page-change="changePage"
+        @size-change="changePageSize"
+      />
+    </section>
+
+    <section ref="formPanel" class="panel">
+      <h2>
+        {{ editingId === null ? config.createTitle : config.editTitle }}
+      </h2>
+
+      <form class="entity-form" @submit.prevent="saveEntity">
+        <label>
+          <span>{{ config.nameLabel }}<span class="required-mark" aria-hidden="true">*</span></span>
+
+          <input
+            v-model="form.name"
+            required
+            maxlength="100"
+          >
+        </label>
+
+        <label>
+          {{ config.descriptionLabel }}
+
+          <textarea
+            v-model="form.description"
+            maxlength="500"
+          />
+        </label>
+
+        <div class="form-actions">
+          <button
+            type="submit"
+            class="btn btn-primary"
+            :disabled="saving"
+          >
+            {{ saving ? '保存中...' : config.saveButtonText }}
+          </button>
+
+          <button
+            v-if="editingId !== null"
+            type="button"
+            class="btn btn-secondary"
+            @click="resetForm"
+          >
+            取消编辑
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
 </template>

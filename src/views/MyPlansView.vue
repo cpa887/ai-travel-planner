@@ -8,6 +8,7 @@ import {
 } from '../api/travelPlans'
 import MessageToast from '../components/MessageToast.vue'
 import AppHeader from '../components/AppHeader.vue'
+import PhotoCardBackground from '../components/PhotoCardBackground.vue'
 import { useTimedMessage } from '../composables/useTimedMessage'
 import { confirmAction } from '../utils/confirm'
 import { getApiErrorMessage } from '../utils/apiError'
@@ -82,7 +83,7 @@ onMounted(loadPlans)
   <main class="plans-page">
     <AppHeader />
 
-    <div class="plans-heading">
+    <div class="plans-heading portal-banner">
       <div>
         <h1>我的旅游计划</h1>
         <p>把旅行灵感整理成每日安排，让下一次出发更从容。</p>
@@ -97,13 +98,13 @@ onMounted(loadPlans)
       </button>
     </div>
 
-    <div v-if="loading" class="plan-state" role="status">
+    <div v-if="loading" class="plan-state collection-state" role="status">
       正在加载你的旅行计划…
     </div>
 
     <div
       v-else-if="errorMessage"
-      class="plan-state plan-state--error"
+      class="plan-state collection-state plan-state--error"
       role="alert"
     >
       <strong>暂时无法加载计划</strong>
@@ -117,7 +118,7 @@ onMounted(loadPlans)
       </button>
     </div>
 
-    <div v-else-if="plans.length === 0" class="plan-state">
+    <div v-else-if="plans.length === 0" class="plan-state collection-state">
       <strong>下一段旅程，从这里开始</strong>
       <p>创建一份计划，把目的地与每日安排慢慢填满。</p>
       <button
@@ -133,14 +134,16 @@ onMounted(loadPlans)
       <article
         v-for="plan in plans"
         :key="plan.id"
-        class="plan-card"
+        class="plan-card photo-card"
       >
+        <PhotoCardBackground src="/images/travel-hero.jpg" />
         <div class="plan-card-content">
-          <h2>{{ plan.planName }}</h2>
-
-          <p class="plan-destination">
-            {{ plan.destination }}
-          </p>
+         <div class="plan-title-row">
+            <h2>{{ plan.planName }}</h2>
+            <p class="plan-destination location-tag">
+              {{ plan.destination }}
+            </p>
+          </div>
 
           <dl class="plan-meta">
             <div>
@@ -201,29 +204,6 @@ onMounted(loadPlans)
   padding-block: var(--space-8) var(--space-12);
 }
 
-.plans-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-}
-
-.plans-heading h1 {
-  margin: 0 0 var(--space-2);
-  color: var(--color-text);
-  font-size: var(--font-size-title);
-  line-height: 1.3;
-}
-
-.plans-heading p {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-small);
-  line-height: 1.7;
-}
-
 .plan-list {
   display: grid;
   gap: 1rem;
@@ -235,50 +215,67 @@ onMounted(loadPlans)
   justify-content: space-between;
   gap: var(--space-6);
   padding: var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-  transition: border-color 0.18s, box-shadow 0.18s;
 }
 
-.plan-card:hover,
-.plan-card:focus-within {
-  border-color: var(--color-accent-border-strong);
-  box-shadow: var(--shadow-raised);
+.plan-card-content,
+.plan-actions {
+  position: relative;
+  z-index: 2;
 }
 
+/* 信息集中在左侧，给右侧景色留出空间。 */
 .plan-card-content {
-  flex: 1;
+  flex: 0 1 58%;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
+/* 名称与目的地并排，空间不足时自然换行。 */
+.plan-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.plan-title-row h2 {
+  min-width: 0;
+}
+
+.plan-title-row .plan-destination {
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: var(--color-photo-card-muted);
+  font-size: var(--font-size-small);
+  font-weight: 400;
+}
+
 .plan-card h2 {
-  margin: 0 0 var(--space-3);
-  color: var(--color-text);
+  margin: 0;
   font-size: var(--font-size-subtitle);
   line-height: 1.4;
+  color: var(--color-photo-card-text);
 }
 
 .plan-destination {
-  display: inline-block;
   margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
-  font-size: var(--font-size-small);
-  font-weight: 500;
 }
 
+/* 列表只展示两行摘要，避免长简介占据过多空间。 */
 .plan-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   max-width: 48rem;
-  margin-bottom: 0;
-  color: var(--color-text-secondary);
+  margin: 0.75rem 0 0;
   font-size: var(--font-size-small);
-  line-height: 1.8;
-  white-space: pre-line;
+  line-height: 1.7;
+  white-space: normal;
+  color: var(--color-photo-card-muted);
 }
 
 @media (max-width: 700px) {
@@ -295,10 +292,12 @@ onMounted(loadPlans)
   }
 }
 
+/* 日期、天数和预算等宽排列，便于快速查看。 */
 .plan-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-8);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  max-width: 480px;
   margin: var(--space-4) 0 0;
 }
 
@@ -306,19 +305,32 @@ onMounted(loadPlans)
   display: grid;
   gap: var(--space-1);
   min-width: 0;
+  padding: var(--space-2) 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: var(--color-photo-card-text);
+}
+
+/* 小屏逐项排列，避免日期和预算被挤断。 */
+@media (max-width: 600px) {
+  .plan-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .plan-meta dt {
-  color: var(--color-text-muted);
   font-size: var(--font-size-xs);
+  color: var(--color-photo-card-muted);
 }
 
 .plan-meta dd {
   margin: 0;
-  color: var(--color-text);
+  color: inherit;
   font-size: var(--font-size-small);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.6;
+  font-variant-numeric: tabular-nums;
 }
 
 .plan-actions {
@@ -327,38 +339,70 @@ onMounted(loadPlans)
   flex-shrink: 0;
 }
 
-.plan-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  min-height: 260px;
-  padding: var(--space-8) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
+/* 桌面端将操作与计划内容分隔，按钮纵向排列。 */
+@media (min-width: 701px) {
+  .plan-actions {
+    align-self: stretch;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-3);
+    padding-left: var(--space-6);
+  }
 
-.plan-state strong {
-  color: var(--color-text);
-  font-size: var(--font-size-subtitle);
-  font-weight: 600;
-}
-
-.plan-state p {
-  margin: 0;
-  line-height: 1.7;
+  .plan-actions .btn {
+    min-width: 88px;
+  }
 }
 
 .plan-state--error {
   background: var(--color-danger-soft);
 }
 
+/* 目的地作为辅助文字，不再显示黑色标签底。 */
+
+/* 无边框操作按钮，悬停时提供背景反馈。 */
+.plan-card .plan-actions .btn-secondary {
+  background: none;
+  border: 1px solid transparent;
+  color: var(--color-photo-card-text);
+  box-shadow: none;
+}
+
+.plan-card .plan-actions .btn-secondary:hover:not(:disabled) {
+  background: var(--color-photo-card-panel);
+  border-color: transparent;
+}
+
+/* 删除保留足够的点击面积，但去掉浅色块。 */
+.plan-card .plan-actions .btn-danger {
+  background: none;
+  border: 1px solid transparent;
+  color: var(--color-photo-card-danger);
+  box-shadow: none;
+}
+
+.plan-card .plan-actions .btn-danger:hover:not(:disabled) {
+  background: var(--color-photo-card-danger-hover);
+}
+
+.plan-card .plan-actions .btn:focus-visible {
+  outline: 2px solid var(--color-photo-card-text);
+  outline-offset: 3px;
+}
+
 .plan-state--error p {
   color: var(--color-danger);
+}
+
+/* 小屏文字区域恢复全宽，用深色底保证阅读。 */
+@media (max-width: 700px) {
+  .plan-card-content {
+    flex: none;
+    width: 100%;
+    padding: var(--space-4);
+    box-sizing: border-box;
+    border-radius: var(--radius-control);
+    background: var(--color-photo-card-panel);
+  }
 }
 </style>

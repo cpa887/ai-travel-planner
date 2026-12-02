@@ -17,7 +17,7 @@ export function usePagedList<T>(
   const records = ref<T[]>([])
   const page = ref(1)
   // 与 PaginationBar 下拉框的默认选项保持一致。
-  const pageSize = ref(6)
+  const pageSize = ref(8)
   const total = ref(0)
   const pages = ref(0)
   const loading = ref(false)

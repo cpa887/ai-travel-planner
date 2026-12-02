@@ -380,7 +380,7 @@ async function handleSendMessage() {
 
           switch (event.type) {
             case 'start':
-              processingStage.value = '请求已开始'
+              processingStage.value = '正在理解你的旅行需求…'
               break
 
             case 'heartbeat':
@@ -541,22 +541,24 @@ onMounted(restoreConversation)
 
 <template>
   <main class="ai-planner" :class="{ 'has-draft': !!conversation?.draft }">
-    <header class="page-header">
-      <RouterLink class="btn btn-primary back-button" to="/">返回</RouterLink>
-
-      <div class="page-heading">
-        <h1>AI 行程推荐</h1>
-        <p>可以咨询旅游建议，也可以描述需求，让 AI 帮你规划和调整行程。</p>
+    <header class="ai-heading">
+      <div class="ai-heading-copy">
+        <span class="ai-label">TRAVEL · AI 旅行助手</span>
+        <h1>聊聊你的下一段旅程</h1>
+        <p>从旅行建议到每日安排，一起完善你的出行计划。</p>
       </div>
 
-      <RouterLink class="btn btn-primary header-end" to="/my-plans">我的旅游计划</RouterLink>
+      <nav class="ai-heading-links" aria-label="页面导航">
+        <RouterLink to="/">返回首页</RouterLink>
+        <RouterLink to="/my-plans">我的旅游计划 →</RouterLink>
+      </nav>
     </header>
 
     <section class="conversation-panel" aria-label="AI 行程对话">
       <div class="conversation-actions">
         <button
           type="button"
-          class="btn btn-primary"
+          class="btn btn-accent-secondary"
           :disabled="conversationBusy"
           @click="handleCreateConversation"
         >
@@ -565,7 +567,7 @@ onMounted(restoreConversation)
 
         <button
           type="button"
-          class="btn btn-primary"
+          class="btn btn-danger"
           :disabled="!conversation || conversationBusy"
           @click="handleClearConversation"
         >
@@ -574,7 +576,7 @@ onMounted(restoreConversation)
 
         <button
           type="button"
-          class="btn btn-primary"
+          class="btn btn-accent-secondary"
           :disabled="conversationBusy"
           @click="restoreConversation"
         >
@@ -592,10 +594,22 @@ onMounted(restoreConversation)
         role="log"
         aria-live="polite"
       >
-        <p v-if="!displayedMessages.length">
-          {{ conversation ? '直接描述你的旅行需求，例如：' : '点击“新建对话”开始，例如：' }}
-          我们三个人去北京玩三天，总预算 5000 元，喜欢历史文化。
-        </p>
+        <div v-if="!displayedMessages.length" class="conversation-welcome">
+          <span class="welcome-label">AI 旅行助手</span>
+          <h2>下一段旅程，想怎么出发？</h2>
+          <p>
+            {{
+              conversation
+                ? '告诉我目的地、天数和偏好，我们一起完善行程。'
+                : '点击上方“新建对话”，开始规划你的旅行。'
+            }}
+          </p>
+
+          <blockquote class="welcome-example">
+            <span>可以这样描述</span>
+            <p>我们三个人去北京玩三天，总预算 5000 元，喜欢历史文化。</p>
+          </blockquote>
+        </div>
 
         <article
           v-for="(message, index) in displayedMessages"
@@ -629,7 +643,7 @@ onMounted(restoreConversation)
           <span class="send-hint">Ctrl + Enter 换行</span>
           <button
             type="submit"
-            class="btn btn-primary"
+            class="btn btn-accent"
             :disabled="
               !conversation ||
               conversationBusy ||
@@ -642,8 +656,9 @@ onMounted(restoreConversation)
         </div>
       </form>
 
-      <p v-if="sendingMessage" role="status">
-        {{ processingStage || '正在处理，请勿重复发送……' }}
+      <p v-if="sendingMessage" class="processing-status" role="status">
+        <span class="processing-dot" aria-hidden="true"></span>
+        <span>{{ processingStage || '正在整理你的旅行需求…' }}</span>
       </p>
     </section>
 
@@ -653,12 +668,12 @@ onMounted(restoreConversation)
       aria-label="当前草稿状态"
     >
       <h2>行程草稿已生成</h2>
-      <p>可以继续通过聊天调整，也可以进入草稿页面编辑和保存。</p>
+      <p>这是一份临时草稿。你可以继续通过对话调整，或进入草稿页编辑，再保存为正式旅游计划。</p>
 
       <!-- 请求处理期间不进入编辑页，避免读取到尚未更新的草稿。 -->
       <RouterLink
         v-if="!conversationBusy"
-        class="btn btn-primary"
+        class="btn btn-accent"
         :to="{
           name: 'ai-draft-edit',
           params: { conversationId: conversation.conversationId },
@@ -695,17 +710,34 @@ onMounted(restoreConversation)
   height: max(32rem, 72dvh);
 }
 
-.page-heading p {
-  line-height: 1.7;
-}
-
 .draft-preview {
   display: grid;
-  gap: 1rem;
-  margin-top: 1.5rem;
+  gap: var(--space-3);
   min-width: 0;
-  padding: 0;
-  border: 0;
+  margin-top: var(--space-6);
+  padding: var(--space-6);
+  border: 1px solid var(--color-ai-border);
+  border-radius: var(--radius-card);
+  background: var(--color-ai-soft);
+}
+
+.draft-preview h2 {
+  margin: 0;
+  color: var(--color-ai);
+  font-size: var(--font-size-subtitle);
+  line-height: 1.4;
+}
+
+.draft-preview p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  line-height: 1.8;
+}
+
+.draft-preview .btn {
+  justify-self: start;
+  margin-top: var(--space-1);
 }
 
 .conversation-panel {
@@ -716,7 +748,7 @@ onMounted(restoreConversation)
   min-width: 0;
   gap: 1rem;
   padding: 1.25rem;
-  background: #fff;
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 0.75rem;
 }
@@ -724,7 +756,15 @@ onMounted(restoreConversation)
 .conversation-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.625rem;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.conversation-actions .btn {
+  padding: 0.5rem 0.75rem;
+  font-size: var(--font-size-small);
 }
 
 /* 消息较多时在区域内滚动，避免输入框被推得太远。 */
@@ -739,27 +779,49 @@ onMounted(restoreConversation)
   padding: 0.25rem;
 }
 
+/* 通过位置、角色名和颜色共同区分双方消息。 */
 .conversation-message {
   flex-shrink: 0;
   box-sizing: border-box;
-  max-width: 90%;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  line-height: 1.7;
+  min-width: 0;
+  max-width: 86%;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  line-height: 1.8;
+  overflow-wrap: anywhere;
 }
 
 .conversation-message.user {
   align-self: flex-end;
-  background: var(--color-primary-soft);
+  border-color: var(--color-accent-border);
+  border-top-right-radius: var(--space-1);
+  background: var(--color-accent-soft);
 }
 
 .conversation-message.assistant {
   align-self: flex-start;
-  background: var(--color-accent-soft);
+  border-color: var(--color-border);
+  border-top-left-radius: var(--space-1);
+  background: var(--color-surface-soft);
+}
+
+.conversation-message > strong {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.conversation-message.assistant > strong {
+  color: var(--color-ai);
 }
 
 .conversation-message p {
-  margin: 0.375rem 0 0;
+  margin: 0;
 }
 
 .conversation-panel > :not(.conversation-messages) {
@@ -772,33 +834,54 @@ onMounted(restoreConversation)
   overflow-y: auto;
 }
 
+/* 输入区与消息区分开，保持在对话面板底部。 */
 .conversation-panel form {
   display: grid;
-  gap: 0.625rem;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-soft);
+}
+
+.conversation-panel form > label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
 }
 
 .conversation-panel textarea {
   box-sizing: border-box;
   width: 100%;
-  padding: 0.75rem;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 0.5rem;
+  min-width: 0;
+  height: clamp(4rem, 14dvh, 7rem);
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
   font: inherit;
-  line-height: 1.6;
-  height: clamp(4rem, 16dvh, 8rem);
+  font-size: var(--font-size-small);
+  line-height: 1.7;
   resize: none;
 }
 
 .conversation-panel textarea:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
 }
 
 .conversation-panel .form-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-self: end;
-  gap: 0.75rem;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.conversation-panel .form-actions > button {
+  margin-left: auto;
 }
 
 .conversation-panel .send-hint {
@@ -817,11 +900,6 @@ onMounted(restoreConversation)
     padding: 1rem 0.75rem;
   }
 
-  .page-header {
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-  }
-
   .conversation-panel {
     padding: 0.875rem;
   }
@@ -829,5 +907,130 @@ onMounted(restoreConversation)
   .conversation-message {
     max-width: 100%;
   }
+}
+
+/* 等待提示保持轻量，不抢占消息内容的视觉重点。 */
+.processing-status {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--color-ai);
+  font-size: var(--font-size-xs);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.processing-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* 引导区随消息区域滚动，小屏不会挤压底部输入框。 */
+.conversation-welcome {
+  flex-shrink: 0;
+  width: min(100%, 560px);
+  margin: auto;
+  padding: var(--space-6) var(--space-3);
+  text-align: center;
+}
+
+.welcome-label {
+  color: var(--color-ai);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.conversation-welcome h2 {
+  margin: var(--space-3) 0;
+  color: var(--color-text);
+  font-size: var(--font-size-subtitle);
+  line-height: 1.5;
+}
+
+.conversation-welcome > p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  line-height: 1.8;
+}
+
+.welcome-example {
+  margin: var(--space-6) 0 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-ai-border);
+  border-radius: var(--radius-card);
+  background: var(--color-ai-soft);
+  text-align: left;
+}
+
+.welcome-example > span {
+  color: var(--color-ai);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.welcome-example p {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  line-height: 1.8;
+}
+
+.ai-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
+.ai-heading-copy {
+  min-width: 0;
+}
+
+.ai-label {
+  color: var(--color-ai);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.ai-heading h1 {
+  margin: var(--space-2) 0;
+  color: var(--color-text);
+  font-size: var(--font-size-subtitle);
+  line-height: 1.4;
+}
+
+.ai-heading p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  line-height: 1.7;
+}
+
+.ai-heading-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.ai-heading-links a {
+  padding-block: var(--space-2);
+  color: var(--color-accent);
+  font-size: var(--font-size-small);
+  text-decoration: none;
+}
+
+.ai-heading-links a:hover {
+  text-decoration: underline;
+}
+
+.ai-heading-links a:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
 }
 </style>

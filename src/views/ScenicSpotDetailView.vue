@@ -428,18 +428,19 @@ watch(
 <template>
   <main class="page scenic-detail-page">
     <AppHeader />
-    <RouterLink to="/" class="btn btn-accent-secondary back-button">
-      ← 返回景点列表
+    <RouterLink to="/" class="detail-back-link">
+      <span aria-hidden="true">←</span>
+      <span>返回景点列表</span>
     </RouterLink>
 
-    <div v-if="loading" class="detail-state" role="status">
+    <div v-if="loading" class="detail-state collection-state" role="status">
       <strong>正在准备目的地信息</strong>
       <p>景点介绍与游玩信息加载中，请稍候。</p>
     </div>
 
     <div
       v-else-if="errorMessage"
-      class="detail-state detail-state--error"
+      class="detail-state collection-state detail-state--error"
       role="alert"
     >
       <strong>暂时无法展示景点详情</strong>
@@ -463,6 +464,7 @@ watch(
       v-else-if="scenicSpot"
       class="detail-card"
     >
+      <div class="detail-hero portal-panel">
       <ElImage
         class="cover-image"
         :src="scenicSpot.coverImageUrl || ''"
@@ -482,8 +484,8 @@ watch(
           </div>
         </template>
       </ElImage>
-
-      <span class="city">{{ scenicSpot.city }}</span>
+      <div class="detail-overview">
+      <span class="city location-tag">{{ scenicSpot.city }}</span>
 
       <h1>{{ scenicSpot.name }}</h1>
 
@@ -552,7 +554,9 @@ watch(
           {{ tag.name }}
         </span>
       </div>
-
+      </div><!-- detail-overview -->
+      </div><!-- detail-hero -->
+      <div class="detail-information portal-panel">
       <section
         v-if="scenicSpot.detail"
         class="detail-introduction"
@@ -583,6 +587,7 @@ watch(
           <dd>{{ scenicSpot.viewCount }}</dd>
         </div>
       </dl>
+      </div><!-- detail-information -->
     </article>
 
     <!-- 加入旅游计划弹窗。 -->
@@ -735,44 +740,33 @@ watch(
 
 <style scoped>
 .detail-card {
-  margin-top: var(--space-6);
-  padding: clamp(1rem, 3vw, 2rem);
-  border: 1px solid var(--color-border);
+  margin-top: var(--space-3);
   border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
   overflow-wrap: anywhere;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
 }
 
 .cover-image {
   display: block;
-  width: 100%;
-  height: clamp(200px, 32vw, 420px);
-  object-fit: cover;
-  border-radius: var(--radius-card);
 }
 
 .city {
-  display: inline-block;
-  margin-top: var(--space-6);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
-  font-size: var(--font-size-small);
-  font-weight: 500;
+  margin-top: 0;
 }
 
 .detail-card h1 {
-  margin: var(--space-4) 0 var(--space-3);
   color: var(--color-text);
-  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  margin: var(--space-3) 0;
+  font-size: var(--font-size-title);
   line-height: 1.35;
 }
 
 .description {
   max-width: 48rem;
-  margin: 0 0 var(--space-6);
+  margin: 0 0 var(--space-4);
   color: var(--color-text-secondary);
   font-size: var(--font-size-body);
   line-height: 1.8;
@@ -783,11 +777,11 @@ watch(
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-6);
-  margin: var(--space-8) 0 0;
-  padding: var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-soft);
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
 }
 
 .info-list > div {
@@ -816,7 +810,6 @@ watch(
   .info-list {
     grid-template-columns: 1fr;
     gap: var(--space-4);
-    padding: var(--space-4);
   }
 }
 
@@ -852,15 +845,15 @@ watch(
   display: grid;
   place-items: center;
   padding: 1.5rem;
-  background: rgb(0 0 0 / 45%);
+  background: var(--color-modal-backdrop);
 }
 
 .dialog-card {
   width: min(100%, 430px);
   padding: 1.5rem;
   border-radius: 1rem;
-  background: #fff;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 20%);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-modal);
 }
 
 .dialog-card h2 {
@@ -904,7 +897,7 @@ watch(
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-4);
 }
 
 .favorite-button {
@@ -950,6 +943,11 @@ watch(
   margin-top: var(--space-8);
   padding-top: var(--space-6);
   border-top: 1px solid var(--color-border);
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
 }
 
 .detail-introduction h2 {
@@ -971,31 +969,13 @@ watch(
 }
 
 .detail-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
   min-height: 280px;
   margin-top: var(--space-6);
   padding: var(--space-8) var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.detail-state strong {
-  color: var(--color-text);
-  font-size: var(--font-size-subtitle);
-  font-weight: 600;
 }
 
 .detail-state p {
-  margin: 0;
   color: var(--color-text-secondary);
-  line-height: 1.7;
 }
 
 .detail-state--error {
@@ -1004,5 +984,104 @@ watch(
 
 .detail-state--error p {
   color: var(--color-danger);
+}
+
+/* 上方形成完整的目的地概览，下方保留独立内容卡片。 */
+.detail-hero {
+  position: relative;
+  min-height: 360px;
+  display: grid;
+  grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+  overflow: hidden;
+}
+
+.detail-overview {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  min-width: 0;
+  padding: var(--space-8);
+}
+
+/* 图片脱离网格高度计算，只填满右侧区域。 */
+.detail-hero > .cover-image {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 64%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+}
+
+/* 介绍与实用信息共用一个外框。 */
+.detail-information {
+  margin-top: var(--space-6);
+  padding: var(--space-6);
+}
+
+/* 有介绍时用细线分隔；没有介绍时不留空白。 */
+.detail-information .detail-introduction + .info-list {
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-portal-border);
+}
+
+@media (max-width: 800px) {
+  .detail-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-hero > .cover-image {
+    position: relative;
+    inset: auto;
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+    height: 260px;
+    min-height: 0;
+  }
+
+  .detail-overview {
+    grid-column: 1;
+    grid-row: 1;
+    padding: var(--space-6);
+  }
+}
+
+@media (max-width: 600px) {
+  .detail-overview,
+  .detail-information {
+    padding: var(--space-4);
+  }
+}
+
+/* 轻量返回入口，不添加按钮底框。 */
+.detail-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  line-height: 1.6;
+  text-decoration: none;
+}
+
+.detail-back-link:hover {
+  color: var(--color-accent-hover);
+  text-decoration: none;
+}
+
+/* 悬停时只给文字加下划线。 */
+.detail-back-link:hover > span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.detail-back-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+  border-radius: var(--radius-control);
 }
 </style>

@@ -57,3 +57,5 @@ venv/
 *.sql.gz
 /backups/
 /uploads/
+
+/.video-tools/

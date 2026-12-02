@@ -53,8 +53,8 @@ function handlePageSizeChange(event: Event) {
         :disabled="loading"
         @change="handlePageSizeChange"
       >
-        <option :value="6">6</option>
-        <option :value="12">12</option>
+        <option :value="8">8</option>
+        <option :value="16">16</option>
         <option :value="24">24</option>
       </select>
       条
@@ -99,13 +99,13 @@ function handlePageSizeChange(event: Event) {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--color-primary-border);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--color-control-background);
   font: inherit;
 }
 
-/* 分页按钮：统一字重，并平滑切换背景；禁用按钮不产生悬停或按下反馈。 */
+/* 品牌分页使用统一主题变量。 */
 .pagination-bar button {
-  color: var(--color-primary);
+  color: var(--color-accent-text);
   cursor: pointer;
   font-weight: 600;
   transition: background-color 0.2s;
@@ -119,10 +119,6 @@ function handlePageSizeChange(event: Event) {
 .pagination-bar--accent select,
 .pagination-bar--accent button {
   border-color: var(--color-accent-border-strong);
-}
-
-.pagination-bar--accent button {
-  color: var(--color-accent);
 }
 
 /* 悬停与按下：默认蓝色，禁用按钮不产生反馈。 */
@@ -151,4 +147,5 @@ function handlePageSizeChange(event: Event) {
 .pagination-bar--accent button:focus-visible {
   outline-color: var(--color-accent);
 }
+
 </style>

@@ -114,7 +114,7 @@ onMounted(async () => {
 
 <template>
   <main class="page home-page">
-   <AppHeader />
+    <AppHeader />
     <section class="home-hero" aria-labelledby="home-title">
       <div class="hero-copy">
         <span class="eyebrow">TRAVEL · 探索与灵感</span>
@@ -260,7 +260,7 @@ onMounted(async () => {
         :key="spot.id"
         class="spot-card"
       >
-      <ElImage
+        <ElImage
           class="spot-cover"
           :src="spot.coverImageUrl || ''"
           :alt="`${spot.name}封面`"
@@ -282,7 +282,7 @@ onMounted(async () => {
         <!-- 景点名称仅作展示，点击下方“查看详情”进入详情页 -->
         <h2>{{ spot.name }}</h2>
 
-        <p class="city">{{ spot.city }}</p>
+        <p class="city location-tag">{{ spot.city }}</p>
         <p class="description">{{ spot.description || '暂无简介' }}</p>
 
         <RouterLink
@@ -312,54 +312,77 @@ onMounted(async () => {
 
 <style scoped>
 /* 左侧介绍、右侧风景，图片承担首页的主要视觉色彩。 */
+/* 首页横幅：整幅风景作为背景，左侧渐变保证文字清晰。 */
 .home-hero {
-  display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
+  position: relative;
+  isolation: isolate;
+  display: flex;
   align-items: center;
-  gap: clamp(1.5rem, 4vw, 3rem);
+  min-height: 300px;
   margin-bottom: var(--space-8);
-  padding: var(--space-2) 0;
+  padding: 32px 48px 56px;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-hero-fallback);
 }
 
 .hero-copy {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 480px);
   min-width: 0;
 }
 
+/* 图片铺满横幅，保留现有图片及其替代文本。 */
 .hero-photo {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
   margin: 0;
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  background: var(--color-accent-soft);
 }
 
 .hero-photo img {
   display: block;
   width: 100%;
-  height: clamp(220px, 23vw, 300px);
+  height: 100%;
   object-fit: cover;
   object-position: center;
 }
 
+/* 左侧浅色遮罩用于承载文字，右侧展示风景。 */
+.home-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--background-hero-overlay);
+}
+
 .hero-photo figcaption {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  right: 16px;
+  bottom: 40px;
   padding: 6px 10px;
   border-radius: var(--radius-control);
-  background: rgb(255 255 255 / 94%);
+  background: var(--color-photo-caption);
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
 }
 
+/* 小屏增加遮罩强度，并为右下角图片说明留出空间。 */
 @media (max-width: 700px) {
   .home-hero {
-    grid-template-columns: 1fr;
-    gap: var(--space-6);
+    min-height: 320px;
+    padding: 32px 24px 64px;
+  }
+
+  .home-hero::before {
+    background: var(--background-hero-overlay-mobile);
   }
 
   .hero-photo img {
-    height: 200px;
+    object-position: 65% center;
   }
 }
 
@@ -398,16 +421,26 @@ onMounted(async () => {
   line-height: 1.8;
 }
 
-/* 搜索卡片：用白色底和细边框区分首屏与结果列表。 */
+/* 搜索卡片略微叠在横幅底部，形成前后层次。 */
 .search-form {
+  position: relative;
+  z-index: 3;
   display: grid;
   gap: var(--space-4);
-  margin-bottom: var(--space-8);
-  padding: clamp(1rem, 3vw, 1.5rem);
+  margin: calc(-1 * var(--space-8) - 20px) 28px var(--space-8);
+  padding: var(--space-4) var(--space-6);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-search);
+}
+
+/* 小屏恢复自然排列，给输入控件保留足够宽度。 */
+@media (max-width: 700px) {
+  .search-form {
+    margin: 0 0 var(--space-8);
+    box-shadow: var(--shadow-card);
+  }
 }
 
 /* 筛选行与关键词搜索保持清晰分组。 */
@@ -431,6 +464,25 @@ onMounted(async () => {
 /* 第一行：关键词占主要宽度 */
 .keyword-row .keyword-field {
   flex: 1 1 auto;
+}
+
+/* 桌面端压缩搜索行，让景点内容更早进入视野。 */
+@media (min-width: 701px) {
+  .search-form .keyword-field {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .keyword-row {
+    align-items: center;
+  }
+
+  .keyword-row input,
+  .keyword-row .action-button {
+    min-height: 44px;
+  }
 }
 
 /* 第二行：三个筛选条件平均分配空间 */
@@ -474,7 +526,7 @@ onMounted(async () => {
   padding: 0.7rem;
   border: 1px solid var(--color-accent-border-strong);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--color-control-background);
   font: inherit;
   font-size: var(--font-size-body);
   font-weight: 400;
@@ -490,7 +542,7 @@ onMounted(async () => {
   padding: 0.7rem;
   border: 1px solid var(--color-accent-border-strong);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--color-control-background);
   font: inherit;
   font-size: var(--font-size-body);
   font-weight: 400;
@@ -503,7 +555,7 @@ onMounted(async () => {
   border: 1px solid var(--color-accent);
   border-radius: 0.5rem;
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-primary);
   font: inherit;
   /* 与管理页公共按钮保持相同字重和行高。 */
   font-weight: 600;
@@ -513,7 +565,7 @@ onMounted(async () => {
 }
 
 .secondary-button {
-  background: #fff;
+  background: var(--color-control-background);
   color: var(--color-accent);
 }
 
@@ -567,13 +619,33 @@ a:focus-visible {
   gap: var(--space-3);
   min-width: 0;
   min-height: 220px;
-  padding: var(--space-6);
+  padding: 0 0 var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
   overflow-wrap: anywhere;
   transition: border-color 0.18s, box-shadow 0.18s;
+}
+
+/* 文字区统一左右留白，图片保持铺满宽度。 */
+.spot-card > h2,
+.spot-card > .city,
+.spot-card > .description,
+.spot-card > .detail-link {
+  margin-left: var(--space-4);
+  margin-right: var(--space-4);
+}
+
+/* 城市名称较长时，仍然限制在卡片文字区内。 */
+.spot-card > .city {
+  max-width: calc(100% - var(--space-4) - var(--space-4));
+}
+
+/* 标题和图片之间，比普通文字行多留一点空间。 */
+.spot-card > h2 {
+  padding-top: var(--space-1);
+  line-height: 1.4;
 }
 
 /* 鼠标悬停与键盘进入卡片时，提供一致的反馈。 */
@@ -584,7 +656,7 @@ a:focus-visible {
 }
 
 .spot-card h2 {
-  margin: 0;
+  margin-block: 0; 
   font-size: var(--font-size-subtitle);
   font-weight: 600;
 }
@@ -598,13 +670,6 @@ a:focus-visible {
   align-self: flex-start;
   max-width: 100%;
   margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  line-height: 1.5;
 }
 
 /* 简介最多展示三行，完整内容可通过“查看详情”阅读。 */
@@ -688,7 +753,7 @@ a:focus-visible {
   width: 100%;
   aspect-ratio: 16 / 10;
   overflow: hidden;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--color-accent-soft);
 }
 
@@ -744,5 +809,14 @@ a:focus-visible {
 .results-heading > span {
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
+}
+
+
+/* 首页卡片使用暖白色，边框和辅助底色一起调整。 */
+.home-page {
+  min-height: 100vh;
+  --color-surface: var(--color-portal-surface);
+  --color-surface-soft: var(--color-portal-surface-soft);
+  --color-border: var(--color-portal-border);
 }
 </style>

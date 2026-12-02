@@ -10,8 +10,8 @@ import org.springframework.http.HttpStatus;
 public final class PaginationSupport {
   // 注解的 defaultValue 需要字符串，因此这里使用字符串常量。
   public static final String DEFAULT_PAGE = "1"; // 默认页码
-  public static final String PUBLIC_PAGE_SIZE = "6"; // 默认分页大小
-  public static final String ADMIN_PAGE_SIZE = "6"; // 管理员分页大小
+  public static final String PUBLIC_PAGE_SIZE = "10"; // 默认分页大小
+  public static final String ADMIN_PAGE_SIZE = "10"; // 管理员分页大小
   public static final long MAX_PAGE_SIZE = 100L; // 最大分页大小
 
   private PaginationSupport() {

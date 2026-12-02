@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ElImage } from 'element-plus'
 import AppHeader from '../components/AppHeader.vue'
+import PhotoCardBackground from '../components/PhotoCardBackground.vue'
 import {
   getFavoriteList,
   removeFavorite,
@@ -66,18 +66,18 @@ onMounted(loadFavorites)
   <main class="page favorites-page">
     <AppHeader />
 
-    <div class="favorites-heading">
+    <div class="favorites-heading portal-banner">
       <div>
         <h1>我的收藏</h1>
         <p>把心动的风景留下，作为下一次出发的灵感。</p>
       </div>
 
-      <RouterLink to="/" class="btn btn-accent-secondary">
+      <RouterLink to="/" class="btn btn-accent">
         继续探索景点 →
       </RouterLink>
     </div>
 
-     <div v-if="loading" class="favorites-state" role="status">
+    <div v-if="loading" class="favorites-state collection-state" role="status">
       正在加载收藏…
     </div>
 
@@ -99,7 +99,7 @@ onMounted(loadFavorites)
 
     <div
       v-if="!loading && !errorMessage && favorites.length === 0"
-      class="favorites-state"
+      class="favorites-state collection-state"
     >
       <strong>把心动的风景留在这里</strong>
       <p>还没有收藏景点，去发现你的下一站吧。</p>
@@ -115,35 +115,16 @@ onMounted(loadFavorites)
       <article
         v-for="favorite in favorites"
         :key="favorite.favoriteId"
-        class="favorite-card"
+        class="favorite-card photo-card"
       >
-        <ElImage
-          class="cover-image"
-          :src="favorite.coverImageUrl || ''"
-          :alt="favorite.name"
-          fit="cover"
-          loading="lazy"
-        >
-          <template #placeholder>
-            <div class="cover-placeholder" role="status">
-              图片加载中…
-            </div>
-          </template>
-
-          <template #error>
-            <div class="cover-placeholder">
-              <strong>风景，待你亲自发现</strong>
-              <span>暂无可展示的景点图片</span>
-            </div>
-          </template>
-        </ElImage>
+        <PhotoCardBackground :src="favorite.coverImageUrl" shade-side="right" />
 
         <div class="favorite-content">
-          <span class="city">
+          <span class="location-tag">
             {{ favorite.city }}
           </span>
 
-          <h2>{{ favorite.name }}</h2>
+         <h2>{{ favorite.name }}</h2>
 
           <p
             v-if="!favorite.available"
@@ -190,69 +171,86 @@ onMounted(loadFavorites)
 <style scoped>
 .favorite-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-6);
 }
 
 .favorite-card {
   display: flex;
-  flex-direction: column;
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-  transition: border-color 0.18s, box-shadow 0.18s;
-}
-
-.favorite-card:hover,
-.favorite-card:focus-within {
-  border-color: var(--color-accent-border-strong);
-  box-shadow: var(--shadow-raised);
-}
-
-.cover-image {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
+  min-height: 260px;
+  background: var(--color-photo-card-fallback);
 }
 
 .favorite-content {
+  position: relative;
+  z-index: 2;
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
+  width: max-content;
+  max-width: 100%;
+  margin-left: auto;
+  box-sizing: border-box;
   flex-direction: column;
-  gap: var(--space-3);
+  justify-content: flex-end;
+  align-items: flex-end;
+  text-align: right;
+  gap: var(--space-2);
   min-width: 0;
   padding: var(--space-6);
+  padding-top: var(--space-12);
+  color: var(--color-photo-card-text);
   overflow-wrap: anywhere;
 }
 
-.favorite-content .actions {
-  flex-wrap: wrap;
-  margin-top: auto;
-  padding-top: var(--space-2);
-}
-
-.city {
-  color: var(--color-primary);
-  font-weight: 500;
+.favorite-content > .location-tag {
+  align-self: flex-end;
+  max-width: 100%;
+  background: var(--color-photo-caption);
+  color: var(--color-accent-text);
 }
 
 .favorite-content h2 {
-  margin: 0.4rem 0;
+  margin: 0;
+  color: var(--color-photo-card-text);
   font-size: var(--font-size-subtitle);
+  line-height: 1.4;
 }
 
-.unavailable {
-  color: var(--color-danger);
+.favorite-content .unavailable {
+  margin: 0;
+  color: var(--color-photo-card-muted);
 }
 
-.actions {
+.favorite-content .actions {
   display: flex;
-  gap: 0.75rem;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-3);
+  margin-top: 0;
+}
+
+/* 次要操作使用浅底，让两个按钮在照片上都容易辨认。 */
+.favorite-content .btn-accent-secondary {
+  background: var(--color-photo-caption);
+  color: var(--color-accent-text);
+}
+
+.favorite-content .btn-accent-secondary:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+}
+
+@media (max-width: 1100px) {
+  .favorite-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .favorite-content {
+    padding: var(--space-4);
+    padding-top: var(--space-12);
+  }
 }
 
 .favorites-page {
@@ -263,76 +261,6 @@ onMounted(loadFavorites)
   padding-block: var(--space-8) var(--space-12);
 }
 
-.favorites-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-}
-
-.favorites-heading h1 {
-  margin: 0 0 var(--space-2);
-  color: var(--color-text);
-  font-size: var(--font-size-title);
-  line-height: 1.3;
-}
-
-.favorites-heading p {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-small);
-  line-height: 1.7;
-}
-
-.cover-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  width: 100%;
-  height: 100%;
-  padding: var(--space-4);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text-muted);
-  font-size: var(--font-size-xs);
-  text-align: center;
-}
-
-.cover-placeholder strong {
-  color: var(--color-accent-text);
-  font-size: var(--font-size-small);
-  font-weight: 600;
-}
-
-.favorites-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  min-height: 260px;
-  padding: var(--space-8) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  text-align: center;
-}
-
-.favorites-state strong {
-  color: var(--color-text);
-  font-size: var(--font-size-subtitle);
-  font-weight: 600;
-}
-
-.favorites-state p {
-  margin: 0;
-  line-height: 1.7;
-}
-
 .error-message {
   margin-bottom: var(--space-6);
 }
@@ -340,4 +268,5 @@ onMounted(loadFavorites)
 .error-message p {
   margin: 0 0 var(--space-3);
 }
+
 </style>
