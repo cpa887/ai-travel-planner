@@ -8,14 +8,14 @@ from app.config import settings
 
 async def request_model(messages: list[dict[str, str]]) -> dict:
     """调用模型，返回内部响应；后续业务层负责解析和校验行程。"""
-    if not settings.modelscope_api_key:
+    if not settings.deepseek_api_key:
         raise HTTPException(
             status_code=503,
             detail="AI 服务尚未配置密钥",
         )
 
-    # 配置地址已经包含 /v1，这里只追加接口路径。
-    url = f"{settings.modelscope_base_url}/chat/completions"
+    # 在 DeepSeek 基础地址后追加聊天接口路径。
+    url = f"{settings.deepseek_base_url}/chat/completions"
 
     try:
         # 限制整个调用最多等待 60 秒。
@@ -25,27 +25,25 @@ async def request_model(messages: list[dict[str, str]]) -> dict:
                 timeout=httpx.Timeout(50.0, connect=10.0)
             ) as client:
                 response = await client.post(
-                    url,
-                    headers={
-                        "Authorization": f"Bearer {settings.modelscope_api_key}",
-                    },
-                    json={
-                        "model": settings.modelscope_model,
-                        "messages": messages,
-                        "stream": False,
-                        # 直接发送 HTTP JSON 时，扩展参数放在顶层。
-                        # 关闭 Qwen3 思考模式，本次只需要行程草稿。
-                        "enable_thinking": False,
-                    },
+                  url,
+                  headers={
+                    "Authorization": f"Bearer {settings.deepseek_api_key}",
+                  },
+                  json={
+                    "model": settings.deepseek_model,
+                    "messages": messages,
+                    "stream": False,
+                    "thinking": {"type": "disabled"},  # 关闭思考模式，本次只需要生成行程草稿。
+                  },
                 )
 
         if response.status_code == 429:
             raise HTTPException(
                 status_code=429,
-                detail="模型服务限流或免费额度不足，请稍后重试",
+                detail="模型服务请求过于频繁，请稍后重试",
             )
 
-        # 不向调用方转发魔搭的原始错误正文。
+        # 不向调用方转发模型服务的原始错误正文。
         if response.status_code != 200:
             raise HTTPException(
                 status_code=502,

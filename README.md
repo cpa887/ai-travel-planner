@@ -33,7 +33,7 @@
 
 1. 前端使用携带 JWT 的 fetch，向 POST /api/ai/conversations/{conversationId}/messages/stream 提交消息并读取 SSE。
 2. Spring MVC 使用 SseEmitter 发送开始、处理阶段及心跳事件，调用对话业务服务。
-3. Python 调用 ModelScope，解析完整模型输出并通过 Pydantic 校验。
+3. Python 调用 DeepSeek，解析完整模型输出并通过 Pydantic 校验。
 4. Java 执行景点、结构、版本及上下架二次校验，成功后原子更新 Redis 上下文。
 5. 已验证的回复通过 delta 分段展示，complete 携带最新版本和草稿状态；前端再读取完整对话同步页面。
 
@@ -52,7 +52,7 @@ Spring Boot / Spring MVC / Spring Security + JWT / MyBatis-Plus
   ├── Redis：临时对话、已识别需求、草稿及版本
   ├── MinIO：用户头像
   └── Python FastAPI / Pydantic / HTTPX
-        └── ModelScope：兼容 OpenAI 格式的模型接口
+        └── DeepSeek：兼容 OpenAI 格式的模型接口
 ~~~
 
 浏览器只向 Java 后端提交业务请求，不直接调用 Python 或持有模型密钥。Python 不直接读写业务数据库和 Redis。
@@ -61,10 +61,16 @@ Spring Boot / Spring MVC / Spring Security + JWT / MyBatis-Plus
 
 ~~~text
 travel/
-├── src/                    Vue 前端源码
-├── public/                 前端静态资源
-├── tests/                  前端 SSE 解析、传输和页面状态测试
+├── frontend/
+│   ├── src/                Vue 前端源码
+│   ├── public/             前端静态资源
+│   ├── tests/              SSE 解析、传输和页面状态测试
+│   ├── .env.example        前端环境变量示例
+│   ├── package.json
+│   ├── package-lock.json
+│   └── vite.config.ts
 ├── backend/
+│   ├── .run/               IDEA 共享运行配置（以 backend 为项目目录）
 │   ├── src/main/           Spring Boot 业务代码和配置
 │   ├── src/test/           Java 自动化测试
 │   ├── .env.example        后端环境变量示例
@@ -77,9 +83,6 @@ travel/
 │   ├── requirements.txt    固定版本的直接依赖
 │   └── .env.example        AI 服务环境变量示例
 ├── database/               最终建表、可选演示数据及 legacy 历史迁移
-├── .env.example            前端环境变量示例
-├── package.json
-├── package-lock.json
 ├── README.md
 └── 开发日志.md
 ~~~
@@ -90,15 +93,15 @@ travel/
 
 | 组件 | 当前项目要求或使用方式 |
 | --- | --- |
-| Node.js | .nvmrc 指定 24.12.0，使用 npm 和已有锁文件安装 |
+| Node.js | frontend/.nvmrc 指定 24.12.0，在 frontend 中使用 npm 和已有锁文件安装 |
 | Java | JDK 26，Spring Boot 4.1.1 |
 | Maven | 使用 backend/mvnw.cmd，首次运行需要下载依赖 |
 | Python | 当前使用 Python 3.13，独立虚拟环境 |
-| Python 依赖 | FastAPI 0.159.1、Uvicorn 0.54.0、Pydantic 2.14.1、HTTPX 0.28.1 |
+| Python 依赖 | FastAPI 0.159.1、Uvicorn 0.54.0、Pydantic 2.14.1、HTTPX 0.28.1、python-dotenv 1.2.4 |
 | MySQL | 8.x，当前开发环境使用 8.4；数据库名 travel |
 | Redis | 本地服务，当前配置 127.0.0.1:6379、数据库 0；需支持 Lua 原子比较替换 |
 | MinIO | 本地服务及 mc 客户端，API 端口 9000、控制台端口 9001 |
-| ModelScope | 可用的 API Token 和具备调用权限的模型 |
+| DeepSeek | 可用的 API Key、模型调用权限及余额 |
 
 下文命令采用 Windows PowerShell，各服务使用独立终端。命令中的工作目录均相对于项目根目录。
 
@@ -115,11 +118,21 @@ travel/
 
 ## 环境变量
 
-三个 .env.example 都只保存示例，真实值放在本机环境变量或 IDE 运行配置。Java 和 Python 当前不会自动加载 .env；仅复制示例文件不能完成这两个服务的配置。通过终端设置变量时，必须在启动相应服务的同一个终端中设置。
+三个 `.env.example` 只保存示例。首次配置时分别复制为同目录的 `.env`，填写本地真实值，不覆盖已有文件：
+
+| 服务 | 本地文件 | 加载方式 |
+| --- | --- | --- |
+| Vue | `frontend/.env` | Vite 启动或构建时加载 |
+| Spring Boot | `backend/.env` | 从工作目录导入，按 Java properties 格式解析 |
+| Python | `ai/.env` | python-dotenv 根据 `config.py` 位置定位文件 |
+
+`.env` 和 `.env.*` 已被 Git 忽略，仅 `.env.example` 例外。真实账号、密码和密钥不得写入示例、源码或 README，也不要使用 `git add -f` 强制提交本地配置。
+
+Java 和 Python 均优先使用已有环境变量。本地迁移后应清理 IDE 或操作系统中重复的应用配置，并重新打开 IDE、终端，避免旧值覆盖 `.env`。部署时仍可直接注入环境变量。
 
 ### 前端
 
-参考根目录 [.env.example](.env.example)。需要覆盖默认值时，复制为根目录 .env.local，修改后重启 Vite；生产构建需在构建前配置。
+参考 [frontend/.env.example](frontend/.env.example)，复制为 `frontend/.env`。修改后重启 Vite；生产构建需在构建前配置。若 frontend 中另有 `.env.local` 或模式专用文件，也需检查其中是否覆盖了同名配置。
 
 | 变量 | 默认值及说明 |
 | --- | --- |
@@ -130,6 +143,8 @@ VITE_ 变量会进入浏览器代码，只能放公开配置，不能放数据�
 ### Spring Boot
 
 参考 [backend/.env.example](backend/.env.example)。
+
+`application.properties` 使用 `spring.config.import=optional:file:./.env[.properties]` 加载本地文件，启动工作目录必须为 `backend`。文件按 properties 格式解析：值不加包裹引号，反斜杠需写成 `\\`；注释单独占一行。该文件不是 shell 脚本，不使用 `export`。
 
 | 变量 | 用途与默认值 |
 | --- | --- |
@@ -154,12 +169,14 @@ MySQL 地址在 backend/src/main/resources/application.properties 中默认指�
 
 | 变量 | 用途与默认值 |
 | --- | --- |
-| MODELSCOPE_BASE_URL | 默认 https://api-inference.modelscope.cn/v1 |
-| MODELSCOPE_MODEL | 默认 Qwen/Qwen3.5-35B-A3B，需确认账号有调用权限 |
-| MODELSCOPE_API_KEY | 本地配置实际 ModelScope Token |
+| DEEPSEEK_BASE_URL | 默认 https://api.deepseek.com，调用时追加 /chat/completions |
+| DEEPSEEK_MODEL | 默认 deepseek-flash，可通过配置切换 |
+| DEEPSEEK_API_KEY | 本地配置实际 DeepSeek API Key |
 | AI_INTERNAL_API_KEY | Java 到 Python 的内部调用密钥，与模型 Token 分开设置 |
 
 这些配置在进程启动时读取，修改后需要重启相应服务。不要把真实凭证写进 README、示例配置或提交到 Git。
+
+Python 通过 `load_dotenv(..., override=False)` 加载 `ai/.env`，不依赖启动工作目录。两端 `AI_INTERNAL_API_KEY` 必须完全一致，与 DeepSeek 密钥分开设置。模型请求使用非流式响应，并通过 `thinking: {type: disabled}` 关闭思考模式；前端 SSE 仍由 Java 分段发送已校验的结果。
 
 ## 本地启动
 
@@ -167,7 +184,7 @@ MySQL 地址在 backend/src/main/resources/application.properties 中默认指�
 
 ### 1. MySQL
 
-启动本机 MySQL 服务，确认可以连接数据库，新环境按前述顺序初始化；已有库核对最终结构，不重跑新初始化脚本。运行后端的终端或 IDE 中需配置数据库账号、密码及其他后端必需变量。
+启动本机 MySQL 服务，确认可以连接数据库，新环境按前述顺序初始化；已有库核对最终结构，不重跑新初始化脚本。在 `backend/.env` 中配置数据库账号、密码及其他后端必需变量。
 
 ### 2. Redis
 
@@ -183,6 +200,8 @@ MySQL 地址在 backend/src/main/resources/application.properties 中默认指�
 ### 3. MinIO
 
 自行准备 MinIO 服务端和 mc 客户端，可放入已被忽略的 minio/ 目录。先在启动终端配置 MINIO_ROOT_USER 和 MINIO_ROOT_PASSWORD，再从项目根目录运行：
+
+`backend/.env` 只配置 Java 连接 MinIO 的凭证，不会被 MinIO 服务端或 mc 自动读取。两边凭证需一致；若 MinIO 启动依赖 Windows 用户环境变量，请保留这些变量，或先为其启动终端提供等效配置。
 
 ~~~powershell
 # 数据保存到本地忽略目录；服务只监听本机。
@@ -214,7 +233,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip check
 ~~~
 
-在此终端配置 Python 所需环境变量后启动：
+填写好 `ai/.env` 后，在此终端启动：
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8001
@@ -224,20 +243,23 @@ py -3.13 -m venv .venv
 
 ### 5. Spring Boot
 
-在配置好后端环境变量的独立终端，从项目根目录执行：
+填写好 `backend/.env` 后，在独立终端从项目根目录执行：
 
 ~~~powershell
 cd backend
 .\mvnw.cmd spring-boot:run
 ~~~
 
-后端默认地址为 http://localhost:8080。也可以在 IntelliJ IDEA 中配置相同环境变量，运行 BackendApplication。
+后端默认地址为 http://localhost:8080。也可以在 IntelliJ IDEA 中运行 BackendApplication，工作目录设为项目的 `backend` 目录。已使用本地配置时，无需再在 IDEA 的环境变量栏填写 `.env` 路径或重复配置密钥。
+
+`backend/.run/Travel AI.run.xml` 提供可选的 Python 启动配置，需要 IDE 支持 Python 运行配置并以 `backend` 为项目目录打开。其解释器和工作目录通过 `$PROJECT_DIR$/../ai` 定位同级 AI 服务；先创建 `ai/.venv` 并安装依赖。使用该配置启动 AI 时，不要再通过终端重复启动同一端口。
 
 ### 6. Vue 前端
 
 在项目根目录的新终端执行：
 
 ~~~powershell
+cd frontend
 # 按 package-lock.json 安装依赖，首次运行或依赖变化时执行。
 npm ci
 npm run dev
@@ -247,7 +269,7 @@ npm run dev
 
 ## 测试与构建
 
-自动化测试使用模拟模型、模拟传输或模拟业务依赖，不调用真实 ModelScope，不消耗模型额度，也不能代替真实数据库、Redis、MinIO 的集成验收。
+自动化测试使用模拟模型、模拟传输或模拟业务依赖，不调用真实 DeepSeek，不消耗模型额度，也不能代替真实数据库、Redis、MinIO 的集成验收。
 
 在 ai 目录执行：
 
@@ -262,19 +284,22 @@ npm run dev
 .\mvnw.cmd test
 ~~~
 
-在项目根目录执行前端测试、检查和构建：
+在独立终端从项目根目录进入 frontend，执行前端测试、检查和构建：
 
 ~~~powershell
+cd frontend
 node --test tests/*.test.mjs
 npm run lint
 npm run build
 ~~~
 
-前端测试使用独立 Vite 缓存，避免覆盖开发服务的缓存。生产静态文件输出到 dist/。需要后端打包时，在 backend 执行 .\mvnw.cmd package。
+前端测试使用独立 Vite 缓存，避免覆盖开发服务的缓存。生产静态文件输出到 `frontend/dist/`。需要后端打包时，在 backend 执行 .\mvnw.cmd package。
 
 ai/scripts/check_model.py 和 ai/scripts/check_plan.py 是手动真实模型调试脚本，不属于自动化测试；运行会产生实际模型请求。
 
-最近验证日期：2026-11-04。
+本次迁移验证（2026-12-02）：Python 自动化测试 25 项全部通过，无失败或跳过；用户已手动验证重启后 AI 聊天及行程生成正常。本次未重新运行 Java、前端测试或构建。
+
+以下为保留的历史完整验证记录（2026-11-04）：
 
 | 验证项 | 数量 | 结果 |
 | --- | ---: | --- |
@@ -285,7 +310,7 @@ ai/scripts/check_model.py 和 ai/scripts/check_plan.py 是手动真实模型调�
 | 前端 lint | — | 通过 |
 | 前端生产 build | — | 通过 |
 
-Java 构建有弃用 API、unchecked 和 JVM 工具警告，不影响本次测试通过。
+上述历史 Java 构建有弃用 API、unchecked 和 JVM 工具警告，未影响当时测试通过。
 
 ## 演示准备与流程
 

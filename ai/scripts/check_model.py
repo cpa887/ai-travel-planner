@@ -6,7 +6,7 @@ from app.model_client import generate_text
 
 
 async def main():
-    """手动检查魔搭连接，不写入数据库。"""
+    """手动检查 DeepSeek 连接，会调用真实模型，不写入数据库。"""
     try:
         content = await generate_text([
             {

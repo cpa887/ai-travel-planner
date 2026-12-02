@@ -76,8 +76,11 @@ class DraftContractTest(unittest.TestCase):
 class ModelTransportTest(unittest.IsolatedAsyncioTestCase):
     async def test_upstream_errors_are_sanitized(self):
         # 固定假密钥和假地址，patch post 后不可能发送真实模型请求。
-        fake_settings = replace(settings, modelscope_api_key="test-only-key",
-                                modelscope_base_url="https://model.invalid/v1")
+        fake_settings = replace(
+            settings,
+            deepseek_api_key="test-only-key",
+            deepseek_base_url="https://model.invalid",
+        )
         cases = [(httpx.Response(429, text="private-provider-detail"), 429),
                  (httpx.Response(403, text="private-provider-detail"), 502),
                  (httpx.Response(200, text="not-json"), 502),

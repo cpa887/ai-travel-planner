@@ -126,7 +126,7 @@ public class AiPlanClient {
         }
         case 429 -> throw new BusinessException(
           HttpStatus.TOO_MANY_REQUESTS,
-          "模型服务限流或免费额度不足，请稍后重试"
+          "模型服务请求过于频繁，请稍后重试"
         );
         case 504 -> throw new BusinessException(
           HttpStatus.GATEWAY_TIMEOUT, "AI 响应超时，请稍后重试"

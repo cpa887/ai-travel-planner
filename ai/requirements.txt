@@ -7,5 +7,8 @@ uvicorn==0.54.0
 # 校验需求识别结果和行程草稿
 pydantic==2.14.1
 
-# 调用 ModelScope 的 HTTP 客户端
+# 调用 DeepSeek 的 HTTP 客户端
 httpx==0.28.1
+
+# 加载本地 .env 配置文件
+python-dotenv==1.2.4

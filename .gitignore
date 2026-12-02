@@ -59,3 +59,45 @@ venv/
 /uploads/
 
 /.video-tools/
+
+# 私人环境配置
+.env
+.env.*
+*.env
+*.env.*
+.envrc
+
+# 视频工具及视频文件
+/.video-tools/
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+
+# 依赖、构建和缓存
+node_modules/
+target/
+dist/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+.pytest_cache/
+.ruff_cache/
+
+# 本地工具、数据及备份
+/minio/
+/minio-data/
+uploads/
+backups/
+*.dump
+*.bak
+*.sql.gz
+
+# IDE 私人运行配置
+.idea/
+.run/
+.vscode/
+/.trae/
