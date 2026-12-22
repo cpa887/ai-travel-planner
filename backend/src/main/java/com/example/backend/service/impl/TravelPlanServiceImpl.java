@@ -3,7 +3,6 @@ package com.example.backend.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.example.backend.dto.PlanDayRequest;
-import com.example.backend.service.AiConversationStore;
 import com.example.backend.service.TravelPlanService;
 import com.example.backend.service.UserService;
 import com.example.backend.vo.PlanDayVO;
@@ -44,64 +43,28 @@ public class TravelPlanServiceImpl implements TravelPlanService {
   private final PlanItemMapper planItemMapper; // 计划项目Mapper
   private final ScenicSpotMapper scenicSpotMapper; // 景点Mapper
   private final UserService userService; // 用户服务Mapper
-  private final AiConversationStore aiConversationStore;  // 按当前用户 ID 读取服务端保存的 AI 对话。
+
 
   @Transactional
   @Override
   public TravelPlanVO create(String username, TravelPlanRequest request) {
+    // 计划所属用户由当前登录身份确定。
     Long userId = userService.getCurrentUserEntity(username).getId();
 
-    if (request == null) {
-      throw new BusinessException(
-        HttpStatus.BAD_REQUEST,
-        "请求内容不能为空"
-      );
-    }
-
-    boolean aiGenerated = request.aiConversationId() != null;   // 提供对话 ID 时，保存内容必须从当前用户的 Redis 草稿读取。
-
-    if (!aiGenerated && request.aiConversationUpdatedAt() != null) {
-      throw new BusinessException(
-        HttpStatus.BAD_REQUEST,
-        "提供对话更新时间时必须同时提供对话 ID"
-      );
-    }
-
-    if (aiGenerated) {
-      request = resolveAiDraft(userId, request);
-    }
-
-    validateRequest(request);   // 手动计划和 AI 草稿继续复用现有校验。
-
-    // AI 草稿生成后，景点可能已经下架，因此保存前再次检查。
-    if (aiGenerated) {
-      var scenicSpotIds = request.days().stream()
-        .flatMap(day -> day.items().stream())
-        .map(PlanItemRequest::scenicSpotId)
-        .filter(id -> id != null)
-        .distinct()
-        .toList();
-
-      for (Long scenicSpotId : scenicSpotIds) {
-        ScenicSpot spot = scenicSpotMapper.selectById(scenicSpotId);
-        if (spot == null || !"ON_SALE".equals(spot.getStatus())) {
-          throw new BusinessException(
-            HttpStatus.BAD_REQUEST,
-            "景点已下架或不存在，请通过聊天调整后再保存"
-          );
-        }
-      }
-    }
+    // 手动创建和 AI 草稿保存使用相同的业务校验。
+    validateRequest(request);
 
     TravelPlan plan = new TravelPlan();
     copyPlanFields(plan, request);
     plan.setUserId(userId);
 
+    // 先保存计划主表，再保存每日安排及行程项目。
     travelPlanMapper.insert(plan);
     saveDays(plan.getId(), request);
 
     return getMyPlan(username, plan.getId());
   }
+  
 
   /**
    * 保存计划天数和项目。
@@ -158,17 +121,20 @@ public class TravelPlanServiceImpl implements TravelPlanService {
       .toList();
   }
 
+
   @Override
   public TravelPlanVO getMyPlan(String username, Long planId) {
     TravelPlan plan = findOwnedPlan(username, planId);
     return toResponse(plan, true);
   }
 
+
   @Transactional
   @Override
   public TravelPlanVO update(String username, Long planId, TravelPlanRequest request) {
     TravelPlan plan = findOwnedPlan(username, planId);
 
+    // 修改计划时执行与创建计划相同的业务校验。
     validateRequest(request);
     copyPlanFields(plan, request);
 
@@ -269,67 +235,6 @@ public class TravelPlanServiceImpl implements TravelPlanService {
     return TravelPlanVO.from(plan, completedDays);
   }
 
-  /**
-   * 从当前用户的对话中读取已验证草稿，转换成普通计划保存结构。
-   */
-  private TravelPlanRequest resolveAiDraft(Long userId, TravelPlanRequest request) {
-    if (request.aiConversationUpdatedAt() == null) {
-      throw new BusinessException(
-        HttpStatus.BAD_REQUEST,
-        "保存 AI 草稿时必须提供对话更新时间"
-      );
-    }
-
-    // userId 来自登录账号，不能由前端指定。
-    var context = aiConversationStore.get(
-      userId,
-      request.aiConversationId().toString()
-    );
-
-    // 页面看到的版本已经过时，先让用户重新读取并确认。
-    if (!request.aiConversationUpdatedAt().equals(context.updatedAt())) {
-      throw new BusinessException(
-        HttpStatus.CONFLICT,
-        "对话已更新，请重新读取并确认草稿后再保存"
-      );
-    }
-
-    var draft = context.draft();
-    if (draft == null) {
-      throw new BusinessException(
-        HttpStatus.BAD_REQUEST,
-        "当前对话还没有可保存的行程草稿"
-      );
-    }
-
-    // 只使用 Redis 中的草稿内容，不使用前端提交的同名计划字段。
-    var days = draft.days().stream()
-      .map(day -> new PlanDayRequest(
-        day.dayNumber(),
-        day.planDate(),
-        day.description(),
-        day.items().stream()
-          .map(item -> new PlanItemRequest(
-            item.timePeriod(),
-            item.scenicSpotId(),
-            item.title(),
-            item.note(),
-            item.sortOrder()
-          ))
-          .toList()
-      ))
-      .toList();
-
-    return new TravelPlanRequest(
-      draft.planName(),
-      draft.destination(),
-      draft.startDate(),
-      draft.travelDays(),
-      draft.budget(),
-      draft.description(),
-      days
-    );
-  }
 
   /**
    * 复制计划字段。
@@ -363,7 +268,7 @@ public class TravelPlanServiceImpl implements TravelPlanService {
   }
 
   /**
-   * 验证请求内容。
+   * 校验旅游计划的基本信息及每日行程。
    */
   private void validateRequest(TravelPlanRequest request) {
     if (request == null) {
@@ -408,8 +313,9 @@ public class TravelPlanServiceImpl implements TravelPlanService {
     }
   }
 
+
   /**
-   * 验证行程项目。
+   * 校验单个行程项目及其关联景点。
    */
   private void validateItem(PlanItemRequest itemRequest) {
     if (itemRequest == null) {
@@ -428,12 +334,25 @@ public class TravelPlanServiceImpl implements TravelPlanService {
       throw new BusinessException(HttpStatus.BAD_REQUEST, "行程顺序必须大于 0");
     }
 
+        // 自定义活动可以不关联景点。
     if (itemRequest.scenicSpotId() != null) {
-      ScenicSpot scenicSpot = scenicSpotMapper.selectById(itemRequest.scenicSpotId());
+      ScenicSpot scenicSpot =
+        scenicSpotMapper.selectById(itemRequest.scenicSpotId());
+
       if (scenicSpot == null) {
-        throw new BusinessException(HttpStatus.BAD_REQUEST, "关联的景点不存在");
+        throw new BusinessException(
+          HttpStatus.BAD_REQUEST,
+          "关联的景点不存在"
+        );
+      }
+
+      // 创建和修改计划时，关联景点必须处于上架状态。
+      if (!"ON_SALE".equals(scenicSpot.getStatus())) {
+        throw new BusinessException(
+          HttpStatus.BAD_REQUEST,
+          "关联的景点已下架，请移除或更换后再保存"
+        );
       }
     }
   }
-
 }

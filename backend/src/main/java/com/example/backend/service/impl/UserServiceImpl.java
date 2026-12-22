@@ -1,12 +1,12 @@
 package com.example.backend.service.impl;
 
+import org.springframework.beans.factory.annotation.Value;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.backend.common.PageResult;
 import com.example.backend.common.PaginationSupport;
 import com.example.backend.service.AvatarStorageService;
-import com.example.backend.service.AiConversationStore;
 import com.example.backend.service.UserService;
 import com.example.backend.util.TextNormalizer;
 import com.example.backend.dto.*;
@@ -48,7 +48,11 @@ public class UserServiceImpl implements UserService {
   private final PasswordEncoder passwordEncoder; // 密码编码器，用于密码加密和验证
   private final JwtEncoder jwtEncoder; // JWT编码器，用于生成JWT令牌
   private final AvatarStorageService avatarStorageService; // 头像存储服务，用于头像上传和下载
-  private final AiConversationStore conversationStore; // 删除用户提交后清理临时对话。
+  // JWT 签发者，与 Python 验证 JWT 时使用的签发者保持一致。
+  @Value("${app.jwt.issuer}")
+  private String jwtIssuer;
+
+
 
   @Transactional
   @Override
@@ -106,7 +110,7 @@ public class UserServiceImpl implements UserService {
     Instant now = Instant.now();
 
     JwtClaimsSet claims = JwtClaimsSet.builder()
-      .issuer("travel-api")
+      .issuer(jwtIssuer)
       .issuedAt(now)
       .expiresAt(now.plus(2, ChronoUnit.HOURS))
       .subject(user.getUsername())
@@ -297,23 +301,16 @@ public class UserServiceImpl implements UserService {
       throw new IllegalStateException("用户删除失败");
     }
 
-    // Redis 和文件不参与数据库事务，只在提交后清理；回滚时保留原数据。
+    // 头像文件不参与数据库事务，仅在用户删除成功提交后清理。
     TransactionSynchronizationManager.registerSynchronization(
       new TransactionSynchronization() {
         @Override
         public void afterCommit() {
-          try {
-            conversationStore.deleteAllForUser(id);
-          } catch (Exception exception) {
-            // 删除用户已提交，不返回误导性的删除失败；残留对话仍有 TTL。
-            log.error("用户已删除，但 AI 对话清理失败：userId={}", id, exception);
-          }
-
-          // 两项清理独立执行，Redis 不可用不能阻止头像清理。
           if (avatarUrl != null && !avatarUrl.isBlank()) {
             try {
               avatarStorageService.deleteAvatar(avatarUrl);
             } catch (Exception exception) {
+              // 用户删除已经提交，头像清理失败仅记录日志。
               log.error("用户已删除，但头像清理失败：userId={}, avatarUrl={}", id, avatarUrl, exception);
             }
           }

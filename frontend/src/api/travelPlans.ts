@@ -67,23 +67,10 @@ export function getTravelPlan(id: number) {
 /**
  * 创建计划。
  */
-export function createTravelPlan(form: TravelPlanForm) {
-  return http.post<TravelPlan>('/api/travel-plans', form)
-}
-
-/**
- * 将当前对话中的已验证草稿保存为旅游计划。
- * 复用计划创建接口，具体内容由后端从 Redis 读取。
- */
-export function saveAiConversationDraft(
-  conversationId: string,
-  updatedAt: string,
-) {
-  return http.post<TravelPlan>('/api/travel-plans', {
-    aiConversationId: conversationId,
-    // 原样传回服务端时间字符串，避免转换成 Date 后丢失精度。
-    aiConversationUpdatedAt: updatedAt,
-  })
+export function createTravelPlan(form: TravelPlanForm, expectedToken?: string) {
+  return http.post<TravelPlan>('/api/travel-plans', form, expectedToken
+    ? { headers: { Authorization: `Bearer ${expectedToken}` } }
+    : undefined)
 }
 
 /**

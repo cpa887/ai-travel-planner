@@ -190,7 +190,8 @@ html:has(.auth-layout),
 html:has(.profile-page),
 html:has(.favorites-page),
 html:has(.plans-page),
-html:has(.scenic-detail-page) {
+html:has(.scenic-detail-page),
+html:has(.travel-plan-editor) {
   min-height: 100%;
   background:
     var(--background-portal);

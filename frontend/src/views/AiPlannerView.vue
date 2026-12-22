@@ -1,287 +1,73 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { isAxiosError } from 'axios'
+import AiReply from '../components/AiReply.vue'
+import ChatSidebar from '../components/ChatSidebar.vue'
 import { useAuthStore } from '../stores/auth'
-import {
-  createAiConversation,
-  deleteAiConversation,
-  getAiConversation,
-  type AiConversation,
-  type AiConversationMessage,
-} from '../api/aiConversations'
-import {
-  AiStreamError,
-  parseAiConversationStreamEvent,
-  streamAiConversationMessage,
-} from '../api/aiConversationStream'
-import { getApiErrorMessage } from '../utils/apiError'
+import { useChatStore } from '../stores/chat'
 
 const auth = useAuthStore()
-
+const chat = useChatStore()
 const route = useRoute()
 const router = useRouter()
+const historyOpen = ref(false)
+const historyButton = ref<HTMLButtonElement | null>(null)
 
-// 以服务端返回的完整对话为准，不在前端自行拼接历史。
-const conversation = ref<AiConversation | null>(null)
-const messageInput = ref('')
+function closeHistory() {
+  if (!historyOpen.value) return
+  historyOpen.value = false
+  historyButton.value?.focus({ preventScroll: true })
+}
+
+// 草稿页刷新后 Pinia 可能为空，返回时按路由恢复原会话。
+onMounted(() => {
+  const id = route.query.conversationId
+  if (typeof id !== 'string' || !id) return
+  if (id !== chat.activeThreadId) void chat.selectThread(id)
+  // 返回参数只用于本次定位，删除或切换后刷新不再打开旧会话。
+  const query = { ...route.query }
+  delete query.conversationId
+  void router.replace({ query })
+})
+
+const conversation = computed(() => chat.current)
+const title = computed(() => chat.threads.find(t => t.id === chat.activeThreadId)?.title)
 const messageTextarea = ref<HTMLTextAreaElement | null>(null)
-
-// 临时显示本轮消息，不提前写入服务端历史或替换旧草稿。
-const pendingUserMessage = ref('')
-const streamingReply = ref('')
-const processingStage = ref('')
-
-// 请求结果不确定时，先重新读取，避免直接重复发送。
-const needsConversationReload = ref(false)
-
-// 创建、恢复或清空对话后，以服务端状态替换临时显示。
-watch(
-  conversation,
-  () => {
-    pendingUserMessage.value = ''
-    streamingReply.value = ''
-    processingStage.value = ''
-    needsConversationReload.value = false
-  },
-  { flush: 'sync' },
-)
-
-// 每次发送创建一个控制器，离开页面或切换身份时取消。
-let activeStream: AbortController | null = null
-
-// 服务端历史 + 当前正在发送的一轮消息。
-const displayedMessages = computed<AiConversationMessage[]>(() => {
-  const messages = [...(conversation.value?.messages ?? [])]
-
-  if (pendingUserMessage.value) {
-    messages.push({
-      role: 'user',
-      content: pendingUserMessage.value,
-    })
-  }
-
-  if (streamingReply.value) {
-    messages.push({
-      role: 'assistant',
-      content: streamingReply.value,
-    })
-  }
-
-  return messages
-})
-
-// 分别记录恢复、创建、发送和删除的等待状态。
-const restoringConversation = ref(false)
-const creatingConversation = ref(false)
-const sendingMessage = ref(false)
-const deletingConversation = ref(false)
-
-const conversationError = ref('')
-
-const conversationBusy = computed(() =>
-  restoringConversation.value ||
-  creatingConversation.value ||
-  sendingMessage.value ||
-  deletingConversation.value,
-)
-
 const messagesElement = ref<HTMLDivElement | null>(null)
-
-// 历史恢复、本轮用户消息或回复片段变化后，滚动到底部。
-// 监听整个对话：历史达到 20 条后，数量不变也能触发。
-watch(
-  displayedMessages,
-  () => {
-    const element = messagesElement.value
-    if (!element) return
-
-    element.scrollTop = element.scrollHeight
+const displayedMessages = computed(() => conversation.value?.messages ?? [])
+const messageInput = computed({
+  get: () => conversation.value?.input ?? '',
+  set: value => {
+    if (conversation.value) conversation.value.input = value
   },
-  { flush: 'post' },
-)
-
-// 浏览器只保存当前对话 ID，消息和草稿仍从后端读取。
-// 按用户区分，避免切换账号后恢复到另一个用户的对话。
-const conversationStorageKey = computed(() => {
-  const userId = auth.user?.id
-  return userId == null ? null : `travel_ai_conversation_${userId}`
 })
+const canSend = computed(() => conversation.value?.loaded && !chat.deleting.has(chat.activeThreadId ?? '') && !conversation.value.isLoading &&
+  !conversation.value.isGenerating && !!messageInput.value.trim())
 
-// 离开页面后，不再接收这次页面发起的请求结果。
-let pageDisposed = false
+// 用户上翻时保留阅读位置，切换会话或主动发送时回到底部。
+let follow = true
+function trackScroll() {
+  const box = messagesElement.value
+  if (box) follow = box.scrollHeight - box.clientHeight - box.scrollTop < 64
+}
+watch(() => chat.activeThreadId, () => { follow = true }, { flush: 'sync' })
+watch([() => chat.activeThreadId, displayedMessages, () => displayedMessages.value.length,
+  () => displayedMessages.value.at(-1)?.content, () => conversation.value?.isGenerating],
+() => {
+  const box = messagesElement.value
+  if (box && follow) box.scrollTop = box.scrollHeight
+}, { flush: 'post' })
 
-onBeforeUnmount(() => {
-  pageDisposed = true
-  activeStream?.abort()
-})
-
-// 身份变化时立即取消旧流，并清除旧账号的页面内容。
-watch(
-  [() => auth.token, () => auth.user?.id],
-  () => {
-    activeStream?.abort()
-    conversation.value = null
-    messageInput.value = ''
-    pendingUserMessage.value = ''
-    streamingReply.value = ''
-    processingStage.value = ''
-    conversationError.value = ''
-  },
-  { flush: 'sync' },
-)
-
-/** 创建新的空对话，不调用模型。 */
-async function handleCreateConversation() {
-  if (conversationBusy.value) return
-  if (auth.user?.role !== 'USER') return
-
-  // 固定本次请求的账号和凭证，避免切换账号后写回旧结果。
-  const storageKey = conversationStorageKey.value
-  const requestToken = auth.token
-  if (!storageKey || !requestToken) return
-
-  creatingConversation.value = true
-  conversationError.value = ''
-
-  try {
-    const response = await createAiConversation()
-
-    if (
-      pageDisposed ||
-      auth.token !== requestToken ||
-      conversationStorageKey.value !== storageKey
-    ) return
-
-    conversation.value = response.data
-    messageInput.value = ''
-
-    try {
-      // 仅保存 ID，刷新后通过后端恢复完整对话。
-      localStorage.setItem(storageKey, response.data.conversationId)
-    } catch {
-      // 存储受限不影响当前聊天，但需要说明无法保证刷新恢复。
-      conversationError.value = '对话已创建，但浏览器无法记住对话，刷新后可能无法恢复。'
-    }
-  } catch (error: unknown) {
-    if (pageDisposed || auth.token !== requestToken) return
-
-    conversationError.value = getApiErrorMessage(
-      error,
-      '创建对话失败，请重试',
-    )
-  } finally {
-    creatingConversation.value = false
-  }
+function handleSendMessage() {
+  if (!canSend.value || !chat.activeThreadId) return
+  follow = true
+  return chat.send(chat.activeThreadId)
 }
 
-/** 恢复当前用户未过期的对话，不调用模型。 */
-async function restoreConversation() {
-  if (conversationBusy.value) return
-  if (auth.user?.role !== 'USER') return
-
-  const storageKey = conversationStorageKey.value
-  const requestToken = auth.token
-  if (!storageKey || !requestToken) return
-
-  restoringConversation.value = true
-  conversationError.value = ''
-
-  let conversationId: string | null = null
-
-  try {
-    // 从草稿页返回时，优先恢复地址中指定的原对话。
-    // 普通进入聊天页时，继续恢复浏览器记住的对话。
-    const requestedId = route.query.conversationId
-
-    conversationId =
-      typeof requestedId === 'string' && requestedId.trim()
-        ? requestedId.trim()
-        : localStorage.getItem(storageKey)
-    if (!conversationId) return
-
-    const response = await getAiConversation(conversationId)
-
-    if (
-      pageDisposed ||
-      auth.token !== requestToken ||
-      conversationStorageKey.value !== storageKey
-    ) return
-
-    // 恢复消息、已识别需求和当前草稿。
-    conversation.value = response.data
-
-    try {
-      // 将刚恢复的对话记为当前对话，供后续刷新恢复。
-      localStorage.setItem(storageKey, response.data.conversationId)
-
-      // 成功记住后移除临时定位参数。
-      // 避免用户随后新建对话，刷新时又被旧参数带回原对话。
-      if (route.query.conversationId !== undefined) {
-        const query = { ...route.query }
-        delete query.conversationId
-        await router.replace({ query })
-      }
-    } catch {
-      conversationError.value =
-        '对话已恢复，但无法更新浏览器中的恢复信息。'
-    }
-  } catch (error: unknown) {
-    if (
-      pageDisposed ||
-      auth.token !== requestToken ||
-      conversationStorageKey.value !== storageKey
-    ) return
-
-    if (isAxiosError(error) && error.response?.status === 404) {
-      conversation.value = null
-
-      try {
-        // 只清理本次读取的 ID，避免误删其他标签页刚保存的新 ID。
-        if (localStorage.getItem(storageKey) === conversationId) {
-          localStorage.removeItem(storageKey)
-        }
-      } catch {
-        // 浏览器存储受限时，仍允许用户新建对话。
-      }
-
-      conversationError.value = '原对话已过期或被清空，请新建对话。'
-      return
-    }
-
-    // 网络等临时错误不删除 ID，用户可以重试恢复。
-    conversationError.value = getApiErrorMessage(
-      error,
-      '恢复对话失败，请重试',
-    )
-  } finally {
-    restoringConversation.value = false
-  }
-}
-
-/**
- * 给浏览器留出绘制时间。
- * 页面离开或账号变化时立即结束等待，并清理定时器。
- */
-function waitForReplyDisplay(signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.resolve()
-
-  return new Promise(resolve => {
-    const timer = window.setTimeout(finish, 30)
-
-    function finish() {
-      window.clearTimeout(timer)
-      signal.removeEventListener('abort', finish)
-      resolve()
-    }
-
-    signal.addEventListener('abort', finish, { once: true })
-  })
-}
-
-/** 回车直接发送，Ctrl + Enter 在光标处插入换行；输入法组合输入时不拦截。 */
 function handleInputKeydown(event: KeyboardEvent) {
   if (event.key !== 'Enter' || event.isComposing) return
+  // 触屏软键盘保留原生换行，避免误发送。
+  if (window.matchMedia?.('(pointer: coarse)').matches) return
 
   event.preventDefault()
 
@@ -310,237 +96,10 @@ async function insertNewline() {
   textarea.selectionEnd = start + 1
 }
 
-/** 发送本轮正文，由后端读取历史并处理需求或草稿。 */
-async function handleSendMessage() {
-  if (conversationBusy.value) return
-  if (auth.user?.role !== 'USER') return
-
-  const current = conversation.value
-  const content = messageInput.value.trim()
-
-  if (!current) {
-    conversationError.value = '请先新建或恢复对话。'
-    return
-  }
-
-  if (!content || content.length > 2000) {
-    conversationError.value = '请输入消息，且不能超过 2000 字符。'
-    return
-  }
-
-  if (needsConversationReload.value) {
-    conversationError.value = '请先重新读取对话，确认上一条消息的结果。'
-    return
-  }
-
-  const conversationId = current.conversationId
-  const requestToken = auth.token
-  const requestUserId = auth.user?.id
-  if (!requestToken) return
-
-  const controller = new AbortController()
-  activeStream = controller
-
-  // 立即显示本轮用户消息，但输入框内容等成功同步后再清空。
-  pendingUserMessage.value = content
-  streamingReply.value = ''
-  processingStage.value = '正在连接……'
-  sendingMessage.value = true
-  conversationError.value = ''
-
-  let completed = false
-
-  // 网络接收继续进行，展示按顺序排队。
-  let displayQueue = Promise.resolve()
-  let displayStopped = false
-
-  // 每次处理事件和异步结果前，都确认仍属于当前页面和账号。
-  const isCurrentRequest = () =>
-    !pageDisposed &&
-    !controller.signal.aborted &&
-    activeStream === controller &&
-    auth.token === requestToken &&
-    auth.user?.id === requestUserId &&
-    conversation.value?.conversationId === conversationId
-
-  try {
-    try {
-      await streamAiConversationMessage(
-        conversationId,
-        content,
-        requestToken,
-        controller.signal,
-        rawEvent => {
-          if (!isCurrentRequest() || completed) return
-
-          const event = parseAiConversationStreamEvent(
-            rawEvent,
-            conversationId,
-          )
-
-          switch (event.type) {
-            case 'start':
-              processingStage.value = '正在理解你的旅行需求…'
-              break
-
-            case 'heartbeat':
-              // 心跳不覆盖当前业务阶段。
-              break
-
-            case 'progress':
-              processingStage.value = event.message
-              break
-
-            case 'delta':
-              displayQueue = displayQueue.then(async () => {
-                // 按 Unicode 码点拆分，避免截断 emoji 的代理对。
-                const characters = Array.from(event.message)
-
-                for (let offset = 0; offset < characters.length; offset += 8) {
-                  if (displayStopped || !isCurrentRequest()) return
-
-                  streamingReply.value += characters
-                    .slice(offset, offset + 8)
-                    .join('')
-
-                  // 每次展示最多 8 个字符，间隔约 30 毫秒。
-                  await waitForReplyDisplay(controller.signal)
-                }
-              })
-              break
-
-            case 'complete':
-              // 解析函数已检查版本与草稿状态。
-              // 完整消息和草稿仍通过后续 GET 获取。
-              completed = true
-              processingStage.value = '正在显示回复……'
-              break
-
-            case 'error':
-              throw new AiStreamError(event.message)
-          }
-        },
-      )
-    } catch (error: unknown) {
-      // 已收到成功事件后即使连接异常，也尝试读取已保存结果。
-      // 没收到成功事件时，不自行猜测业务是否成功。
-      if (!completed) throw error
-    }
-
-    if (!isCurrentRequest()) return
-
-    if (!completed) {
-      throw new AiStreamError(
-        '连接已结束，但未收到完成确认，请先重新读取对话',
-      )
-    }
-
-    // 收到完成事件后，先等已接收的回复展示完。
-    // 避免 GET 返回完整历史，立即覆盖尚未显示完的临时回复。
-    await displayQueue
-    if (!isCurrentRequest()) return
-
-    processingStage.value = '正在同步最新对话……'
-
-    // 不调用 restoreConversation：当前 sendingMessage 会使其提前返回。
-    const response = await getAiConversation(conversationId)
-
-    if (!isCurrentRequest()) return
-
-    // 使用最新完整状态；其他标签页可能已产生比 complete 更新的版本。
-    // 上面的 watch 会同时移除临时消息，避免重复显示。
-    conversation.value = response.data
-
-    if (messageInput.value.trim() === content) {
-      messageInput.value = ''
-    }
-  } catch (error: unknown) {
-    if (!isCurrentRequest()) return
-
-    // 保留输入、用户临时消息和旧草稿。
-    // 清除不完整回复，避免把片段误认为最终结果。
-    displayStopped = true
-    streamingReply.value = ''
-    needsConversationReload.value = true
-
-    const message = error instanceof AiStreamError
-      ? error.message
-      : getApiErrorMessage(error, '同步对话失败')
-
-    conversationError.value = message.includes('重新读取')
-      ? message
-      : `${message}。请先重新读取对话确认状态。`
-  } finally {
-    // 无论成功、失败还是离开页面，都停止剩余展示并清理等待。
-    displayStopped = true
-    controller.abort()
-
-    // 旧请求不能清理后来创建的新请求状态。
-    if (activeStream === controller) {
-      activeStream = null
-      sendingMessage.value = false
-      processingStage.value = ''
-    }
-  }
-}
-
-/** 删除当前对话及其草稿，不影响已保存的旅游计划。 */
-async function handleClearConversation() {
-  if (conversationBusy.value) return
-  if (auth.user?.role !== 'USER') return
-
-  const current = conversation.value
-  const storageKey = conversationStorageKey.value
-  const requestToken = auth.token
-  if (!current || !storageKey || !requestToken) return
-
-  const conversationId = current.conversationId
-  deletingConversation.value = true
-  conversationError.value = ''
-
-  try {
-    await deleteAiConversation(conversationId)
-
-    if (
-      pageDisposed ||
-      auth.token !== requestToken ||
-      conversation.value?.conversationId !== conversationId
-    ) return
-
-    conversation.value = null
-    messageInput.value = ''
-
-    try {
-      // 避免误删其他标签页新建对话后保存的 ID。
-      if (localStorage.getItem(storageKey) === conversationId) {
-        localStorage.removeItem(storageKey)
-      }
-    } catch {
-      conversationError.value =
-        '对话已清空，但浏览器中的恢复记录未能清除。'
-    }
-  } catch (error: unknown) {
-    if (
-      pageDisposed ||
-      auth.token !== requestToken ||
-      conversation.value?.conversationId !== conversationId
-    ) return
-
-    // 删除失败时保留页面内容，允许用户再次尝试。
-    conversationError.value = getApiErrorMessage(
-      error,
-      '清空对话失败，请重试',
-    )
-  } finally {
-    deletingConversation.value = false
-  }
-}
-
-onMounted(restoreConversation)
 </script>
 
 <template>
-  <main class="ai-planner" :class="{ 'has-draft': !!conversation?.draft }">
+  <main class="ai-planner" :class="{ 'history-open': historyOpen }" @keydown.esc="closeHistory">
     <header class="ai-heading">
       <div class="ai-heading-copy">
         <span class="ai-label">TRAVEL · AI 旅行助手</span>
@@ -548,53 +107,51 @@ onMounted(restoreConversation)
         <p>从旅行建议到每日安排，一起完善你的出行计划。</p>
       </div>
 
+      <button ref="historyButton" class="history-toggle btn btn-accent-secondary"
+        type="button" aria-controls="chat-history" :aria-expanded="historyOpen"
+        @click="historyOpen = !historyOpen">
+        {{ historyOpen ? '返回对话' : '历史会话' }}
+      </button>
       <nav class="ai-heading-links" aria-label="页面导航">
         <RouterLink to="/">返回首页</RouterLink>
         <RouterLink to="/my-plans">我的旅游计划 →</RouterLink>
       </nav>
     </header>
 
+    <ChatSidebar id="chat-history" @selected="closeHistory" />
     <section class="conversation-panel" aria-label="AI 行程对话">
+      <p v-if="chat.threadsError" class="mobile-thread-error error-message" role="alert">
+        {{ chat.threadsError }}
+      </p>
       <div class="conversation-actions">
-        <button
-          type="button"
-          class="btn btn-accent-secondary"
-          :disabled="conversationBusy"
-          @click="handleCreateConversation"
-        >
-          {{ creatingConversation ? '正在创建……' : '新建对话' }}
-        </button>
-
-        <button
-          type="button"
-          class="btn btn-danger"
-          :disabled="!conversation || conversationBusy"
-          @click="handleClearConversation"
-        >
-          {{ deletingConversation ? '正在清空……' : '清空当前对话' }}
-        </button>
-
-        <button
-          type="button"
-          class="btn btn-accent-secondary"
-          :disabled="conversationBusy"
-          @click="restoreConversation"
-        >
-          {{ restoringConversation ? '正在读取……' : '重新读取对话' }}
-        </button>
+        <strong>{{ title || 'AI 旅行助手' }}</strong>
+        <template v-if="conversation?.draft && chat.activeThreadId && !chat.deleting.has(chat.activeThreadId)">
+          <button v-if="conversation.isGenerating || conversation.isLoading"
+            type="button" class="btn draft-link" disabled>草稿更新中…</button>
+          <RouterLink v-else class="btn draft-link" :title="conversation.draft.content.planName"
+            :to="{ name: 'ai-draft-edit', params: { conversationId: chat.activeThreadId } }">
+            查看草稿 →
+          </RouterLink>
+        </template>
+        <button type="button" class="btn btn-accent-secondary" :disabled="chat.creating"
+          @click="chat.createThread()">{{ chat.creating ? '创建中…' : '新建对话' }}</button>
       </div>
-
-      <p v-if="conversationError" class="error-message" role="alert">
-        {{ conversationError }}
+      <p v-if="conversation?.error" class="error-message" role="alert">
+        {{ conversation.error }}
+        <button v-if="chat.activeThreadId" type="button" class="btn btn-accent-secondary"
+          :disabled="conversation.isLoading || conversation.isGenerating"
+          @click="chat.reload(chat.activeThreadId)">重新加载</button>
       </p>
 
       <div
         ref="messagesElement"
+        @scroll="trackScroll"
         class="conversation-messages"
         role="log"
         aria-live="polite"
       >
-        <div v-if="!displayedMessages.length" class="conversation-welcome">
+        <p v-if="conversation?.isLoading" role="status">正在加载会话…</p>
+        <div v-else-if="!displayedMessages.length" class="conversation-welcome">
           <span class="welcome-label">AI 旅行助手</span>
           <h2>下一段旅程，想怎么出发？</h2>
           <p>
@@ -619,10 +176,8 @@ onMounted(restoreConversation)
         >
           <!-- 用户消息显示当前昵称，缺失时回退到用户名。 -->
           <strong>{{ message.role === 'user' ? (auth.user?.nickname?.trim() || auth.user?.username || '你') : 'AI 助手' }}</strong>
-          <!-- 使用文本插值显示内容，不将模型回复作为 HTML 执行。 -->
-          <p style="white-space: pre-wrap; overflow-wrap: anywhere">
-            {{ message.content }}
-          </p>
+          <AiReply v-if="message.role === 'assistant'" :content="message.content" />
+          <p v-else style="white-space: pre-wrap; overflow-wrap: anywhere">{{ message.content }}</p>
         </article>
       </div>
 
@@ -634,7 +189,7 @@ onMounted(restoreConversation)
           v-model="messageInput"
           rows="4"
           maxlength="2000"
-          :disabled="!conversation || conversationBusy"
+          :disabled="!conversation"
           placeholder="例如：把第一天安排得轻松一点"
           @keydown="handleInputKeydown"
         />
@@ -644,101 +199,52 @@ onMounted(restoreConversation)
           <button
             type="submit"
             class="btn btn-accent"
-            :disabled="
-              !conversation ||
-              conversationBusy ||
-              needsConversationReload ||
-              !messageInput.trim()
-            "
+            :disabled="!canSend"
           >
-            {{ sendingMessage ? '正在处理……' : '发送' }}
+            {{ conversation?.isGenerating ? '正在处理……' : '发送' }}
           </button>
         </div>
       </form>
 
-      <p v-if="sendingMessage" class="processing-status" role="status">
+      <p v-if="conversation?.isGenerating" class="processing-status" role="status">
         <span class="processing-dot" aria-hidden="true"></span>
-        <span>{{ processingStage || '正在整理你的旅行需求…' }}</span>
+        <span>正在整理你的旅行需求…</span>
       </p>
     </section>
 
-    <section
-      v-if="conversation?.draft"
-      class="draft-preview"
-      aria-label="当前草稿状态"
-    >
-      <h2>行程草稿已生成</h2>
-      <p>这是一份临时草稿。你可以继续通过对话调整，或进入草稿页编辑，再保存为正式旅游计划。</p>
-
-      <!-- 请求处理期间不进入编辑页，避免读取到尚未更新的草稿。 -->
-      <RouterLink
-        v-if="!conversationBusy"
-        class="btn btn-accent"
-        :to="{
-          name: 'ai-draft-edit',
-          params: { conversationId: conversation.conversationId },
-        }"
-      >
-        查看草稿
-      </RouterLink>
-
-      <p v-else role="status">当前操作完成后，可以查看草稿。</p>
-    </section>
   </main>
 </template>
 
 <style scoped>
-/* 无草稿时占满视口，页面不随消息增长；滚动交给消息区域。 */
 .ai-planner {
   box-sizing: border-box;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-rows: auto minmax(30rem, 1fr);
+  column-gap: var(--space-4);
   height: 100dvh;
-  max-width: 1000px;
+  max-width: 1260px;
   margin: 0 auto;
   padding: 2rem 1.25rem;
 }
 
-/* 草稿出现后恢复页面滚动，保留聊天空间并在其下方显示草稿入口。 */
-.ai-planner.has-draft {
-  height: auto;
-  min-height: 100dvh;
-  grid-template-rows: auto minmax(32rem, 1fr) auto;
-}
-
-.ai-planner.has-draft .conversation-panel {
-  height: max(32rem, 72dvh);
-}
-
-.draft-preview {
-  display: grid;
-  gap: var(--space-3);
+.ai-heading { grid-column: 1 / -1; }
+.conversation-actions strong {
+  flex: 1;
   min-width: 0;
-  margin-top: var(--space-6);
-  padding: var(--space-6);
-  border: 1px solid var(--color-ai-border);
-  border-radius: var(--radius-card);
-  background: var(--color-ai-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+.conversation-actions .draft-link {
+  color: white;
+  background: var(--color-ai);
+  border: 1px solid var(--color-ai);
+  text-decoration: none;
+}
+.draft-link:hover { filter: brightness(.94); }
 
-.draft-preview h2 {
-  margin: 0;
-  color: var(--color-ai);
-  font-size: var(--font-size-subtitle);
-  line-height: 1.4;
-}
-
-.draft-preview p {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-small);
-  line-height: 1.8;
-}
-
-.draft-preview .btn {
-  justify-self: start;
-  margin-top: var(--space-1);
-}
+.history-toggle, .mobile-thread-error { display: none; }
 
 .conversation-panel {
   box-sizing: border-box;
@@ -749,7 +255,8 @@ onMounted(restoreConversation)
   gap: 1rem;
   padding: 1.25rem;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: 0 5px 18px rgb(27 43 61 / 6%);
   border-radius: 0.75rem;
 }
 
@@ -759,7 +266,7 @@ onMounted(restoreConversation)
   align-items: center;
   gap: var(--space-2);
   padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-ai-border);
 }
 
 .conversation-actions .btn {
@@ -804,6 +311,7 @@ onMounted(restoreConversation)
 .conversation-message.assistant {
   align-self: flex-start;
   border-color: var(--color-border);
+  border-left: 3px solid var(--color-ai-border);
   border-top-left-radius: var(--space-1);
   background: var(--color-surface-soft);
 }
@@ -855,9 +363,9 @@ onMounted(restoreConversation)
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  height: clamp(4rem, 14dvh, 7rem);
+  height: clamp(4rem, 10dvh, 6rem);
   padding: var(--space-2);
-  border: 1px solid transparent;
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
@@ -1032,5 +540,34 @@ onMounted(restoreConversation)
 .ai-heading-links a:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
+}
+/* 小屏共用同一块空间，隐藏聊天区时保留滚动位置和后台连接。 */
+@media (max-width: 760px) {
+  .ai-planner {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: .5rem .625rem max(.5rem, env(safe-area-inset-bottom));
+  }
+  .ai-heading { margin-bottom: .5rem; gap: .375rem; }
+  .ai-heading-copy { display: none; }
+  .mobile-thread-error { display: block; }
+  .ai-heading-links { gap: .5rem; }
+  .ai-heading-links a { font-size: .8125rem; }
+  .history-toggle { display: inline-flex; min-height: 2.75rem; padding: .5rem .625rem; font-size: .875rem; }
+  .ai-planner > .chat-sidebar, .conversation-panel { grid-area: 2 / 1; }
+  .ai-planner:not(.history-open) > .chat-sidebar,
+  .history-open .conversation-panel { visibility: hidden; }
+  .conversation-panel { padding: .625rem; gap: .5rem; overflow-y: auto; }
+  .conversation-actions { gap: .375rem; padding-bottom: .5rem; }
+  .conversation-actions .btn { min-height: 2.5rem; padding: .375rem .5rem; font-size: .8125rem; }
+  .conversation-messages { min-height: 6rem; gap: .625rem; }
+  .conversation-message { max-width: 96%; padding: .625rem .75rem; }
+  .conversation-welcome { padding: .75rem .25rem; }
+  .conversation-panel form { gap: .375rem; padding: .5rem; }
+  .conversation-panel textarea { height: clamp(3.5rem, 10dvh, 5rem); font-size: 16px; }
+  .conversation-panel .form-actions > button { min-height: 2.75rem; padding: .375rem 1rem; }
+}
+@media (pointer: coarse) {
+  .conversation-panel .send-hint { display: none; }
 }
 </style>

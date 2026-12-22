@@ -134,8 +134,6 @@ public class SecurityConfig {
         .requestMatchers("/api/scenic-tags/**").permitAll()
         // 用户旅游计划仅允许普通用户访问
         .requestMatchers("/api/travel-plans", "/api/travel-plans/**").hasRole("USER")
-        // AI 行程推荐仅允许普通用户使用，管理员不能调用。
-        .requestMatchers("/api/ai/**").hasRole("USER")
         // 收藏功能仅允许普通用户使用
         .requestMatchers("/api/favorites", "/api/favorites/**").hasRole("USER")
         // 管理员接口必须有 ADMIN 角色

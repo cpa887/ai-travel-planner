@@ -1,24 +1,36 @@
-# 数据库脚本使用说明
+# 数据库初始化
 
-## 新环境
+MySQL 和 PostgreSQL 各有一个名为 `travel` 的数据库。请先确认客户端连接的数据库类型、主机和端口。以下步骤仅用于新环境，遇错立即停止。已有库先备份并核对结构，避免重复建表或导入数据。
 
-使用 MySQL 8.4，连接确认没有业务表的新数据库后，依次执行：
+## 1. MySQL 8.4
 
-1. `001_schema.sql`：一次建立当前版本的 10 张表。
-2. `002_demo_data.sql`：可选，只在新演示库中执行一次，包含分类、标签、景点和关联，不含账号密码。
+1. 在新环境执行 [001_schema.sql](001_schema.sql)。脚本创建并选中 `travel`，建立 10 张业务表。MySQL 建表失败时，已执行的 DDL 可能仍然生效。
+2. 如需少量演示景点，在刚建好的空库执行一次 [002_demo_data.sql](002_demo_data.sql)。它只写入分类、标签、景点及关联，不创建账号。
+3. 为 Java 配置业务读写账号，为 Python 单独配置只读账号。两端应连接同一 MySQL 库。
 
-脚本默认使用 `travel` 库；如使用其他库名，需要修改两份脚本中的库名和后端连接配置。不要使用客户端的忽略错误/继续执行功能。MySQL 的 DDL 不能靠外层事务整体回滚，执行失败应停止并检查实际完成的表。
+> **数据丢失风险**　[003_realistic_demo_data.sql](003_realistic_demo_data.sql) 是独立的本地演示重置脚本。它显式选中 `travel`，清空全部 10 张业务表（含用户、收藏和旅游计划），再导入演示景点。常规初始化跳过它。仅在已备份、可丢弃的独立演示环境使用，运行前核对脚本中的 `USE`。它不会同步重置 PostgreSQL 或 MinIO。参见[演示资料来源](003_data_sources.md)。
 
-普通用户通过注册创建。管理员需先注册专用账号，再在数据库 app_user 表中将该账号的 role 设置为 ADMIN、status 保持 ACTIVE，之后重新登录。应用不会自动创建管理员。演示景点时间是占位说明，不代表实时营业信息。
+### Python 只读权限
 
-## 已有开发数据库
+| 表 | 所需 SELECT 范围 |
+| --- | --- |
+| `scenic_spot`、`scenic_category`、`scenic_tag` | 景点及分类标签查询 |
+| `scenic_spot_category`、`scenic_spot_tag` | 景点关联查询 |
+| `app_user` | 仅需 `id`、`username`、`role`、`status`、`created_at`，用于身份校验和已删除用户检查 |
 
-已经完成旧迁移 001～010 的数据库不需要运行新脚本。此次整理只变更仓库文件，不更改现有数据。
+不授予 Python 写权限或密码列读取权限。普通用户通过页面注册。需要管理员时，注册专用账号，将该账号的 `app_user.role` 改为 `ADMIN`，保持 `status=ACTIVE` 后重新登录。
 
-`legacy/` 保存原始迁移供追溯，不属于新初始化顺序。旧数据库尚未完成升级时，应先备份并核对实际字段，再选择缺失的增量操作，不要批量执行旧目录；其中旧 003 的语法兼容问题不作为新安装步骤继续沿用。
+## 2. PostgreSQL
 
-最终结构不含 `travel_plan.source`、`travel_plan.status`、`scenic_category.status`、`scenic_tag.status`。保留 `app_user.status` 和 `scenic_spot.status`。
+创建空数据库 `travel`，切换到该库，使用 AI 服务的数据库账号依次执行以下脚本。
 
-## 验证边界
+1. [postgres/001_chat_threads.sql](postgres/001_chat_threads.sql) 创建会话表 `public.chat_threads`。
+2. [postgres/002_travel_plan_drafts.sql](postgres/002_travel_plan_drafts.sql) 创建草稿表 `public.travel_plan_drafts`。草稿通过外键关联会话，删除会话会级联删除草稿。
 
-助手已静态核对脚本与当前实体、外键及约束。用户随后在独立测试库按顺序执行两份脚本，明确反馈无报错，并确认 10 张表、8 个景点、4 个分类、4 个标签。此为用户反馈的空库初始化验证，不代表助手操作过现有业务库或已完成全新机器部署验证。
+确保该账号可以访问和读写业务表，并能在默认 schema（通常为 `public`）创建和维护表、索引等对象。启动 Python 服务时，`AsyncPostgresSaver.setup()` 自动初始化或迁移 Checkpoint 表。业务表仍需手动创建。
+
+## 3. 检查与维护
+
+- 对照[根目录 README](../README.md) 配置两个服务的连接参数。更换库名时，同时检查脚本中的库名、Java 数据源和 Python 配置。
+- 在 `ai` 目录运行 `uv run python -m scripts.check_database` 检查数据库连接。再用测试账号验证登录、景点查询和会话恢复。
+- `legacy/` 仅供旧 MySQL 库核对迁移历史。已完成旧迁移 001～010 的库无需重跑 MySQL 建表脚本。PostgreSQL 初始化单独进行。

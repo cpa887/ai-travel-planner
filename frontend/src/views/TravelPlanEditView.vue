@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isCancel } from 'axios'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   onBeforeRouteLeave,
@@ -7,24 +8,20 @@ import {
   useRouter,
 } from 'vue-router'
 import http from '../api/http'
+import { getPlanDraft, updatePlanDraft, deletePlanDraft, type PlanDraft } from '../api/planDrafts'
+import { useChatStore } from '../stores/chat'
 import MessageToast from '../components/MessageToast.vue'
 import { useTimedMessage } from '../composables/useTimedMessage'
 import {
   createTravelPlan,
   getTravelPlan,
-  saveAiConversationDraft,
   updateTravelPlan,
   type PlanDay,
   type PlanItem,
   type TravelPlanForm,
 } from '../api/travelPlans'
 import { confirmAction } from '../utils/confirm'
-import { getApiErrorMessage } from '../utils/apiError'
-import {
-  deleteAiConversationDraft,
-  getAiConversation,
-  updateAiConversationDraft,
-} from '../api/aiConversations'
+import { getApiErrorMessage, getApiErrorStatus } from '../utils/apiError'
 import {
   addPlanItem,
   canMoveDown,
@@ -38,10 +35,11 @@ import {
 import type { PageResponse } from '../types/pagination'
 import type { ScenicSpotOption } from '../types/scenic'
 
+const chat = useChatStore()
 const route = useRoute()
 const router = useRouter()
 
-// 后续独立草稿路由使用这个名称。
+// 与手动创建共用表单，草稿通过会话 ID 从 Python 加载。
 const isAiDraft = computed(() => route.name === 'ai-draft-edit')
 
 const conversationId = computed(() => {
@@ -49,14 +47,24 @@ const conversationId = computed(() => {
   return typeof value === 'string' ? value : ''
 })
 
-// 原样保存后端版本，不转换为 Date。
-const draftUpdatedAt = ref('')
+// 保存编辑开始时的版本，避免覆盖其他页面或 AI 刚更新的草稿。
+const editorToken = localStorage.getItem('travel_token')
+function checkDraftLogin() {
+  if (editorToken && editorToken === localStorage.getItem('travel_token')) return true
+  errorMessage.value = '登录状态已变化，请重新打开草稿'
+  return false
+}
+
+const draftSnapshot = ref<PlanDraft | null>(null)
+const draftBusy = computed(() => isAiDraft.value &&
+  !!chat.sessions.get(conversationId.value)?.isGenerating)
 const successMessage = ref('')
 
 // 记录本页面正式保存成功的版本，避免同一版本重复创建计划。
 const savedDraftPlan = ref<{
   conversationId: string
-  updatedAt: string
+  draftId: string
+  version: number
   planId: number
 } | null>(null)
 
@@ -65,7 +73,8 @@ const currentDraftSaved = computed(() => {
 
   return saved !== null &&
     saved.conversationId === conversationId.value &&
-    saved.updatedAt === draftUpdatedAt.value
+    saved.draftId === draftSnapshot.value?.id &&
+    saved.version === draftSnapshot.value?.version
 })
 
 const loading = ref(false)
@@ -76,6 +85,26 @@ const errorMessage = ref('')
 const { message: successToastMessage, show: showSuccessToast } = useTimedMessage(2000)
 const { message: scenicSearchErrorMessage, show: showScenicSearchError } = useTimedMessage(3000)
 
+// 使用活动对象记录状态，排序后仍对应原来的活动。
+const collapsedItems = ref(new Set<PlanItem>())
+
+// 每次从当前表单重新收集，避免保留已删除的活动对象。
+function collapseAllItems() {
+  collapsedItems.value = new Set(
+    form.value.days.flatMap(day => day.items),
+  )
+}
+
+function toggleItemCollapsed(item: PlanItem) {
+  const shouldExpand = collapsedItems.value.has(item)
+
+  collapseAllItems()
+
+  if (shouldExpand) {
+    collapsedItems.value.delete(item)
+  }
+}
+
 const form = ref<TravelPlanForm>({
   planName: '',
   destination: '',
@@ -85,6 +114,27 @@ const form = ref<TravelPlanForm>({
   description: '',
   days: [],
 })
+
+// 只切换展示日期，所有日期的编辑数据仍保存在 form.days 中。
+const selectedDayNumber = ref(1)
+
+// 减少天数后，如果原来选中的日期不存在，自动显示最后一天。
+const currentDayNumber = computed(() => {
+  const days = form.value.days
+
+  if (days.some((day) => day.dayNumber === selectedDayNumber.value)) {
+    return selectedDayNumber.value
+  }
+
+  return days[days.length - 1]?.dayNumber ?? 1
+})
+
+// 保留原对象引用，切换日期不会清空已经输入的内容。
+const visibleDays = computed(() =>
+  form.value.days.filter(
+    (day) => day.dayNumber === currentDayNumber.value,
+  ),
+)
 
 // null 表示尚未成功读取草稿，此时不提示未保存。
 const savedDraftSnapshot = ref<string | null>(null)
@@ -155,7 +205,7 @@ const editingId = computed(() => {
 })
 
 const pageTitle = computed(() => {
-  if (isAiDraft.value) return '编辑 AI 行程草稿'
+  if (isAiDraft.value) return '编辑行程草稿'
   return editingId.value === null ? '创建旅游计划' : '编辑旅游计划'
 })
 
@@ -262,6 +312,8 @@ function addItem(day: PlanDay) {
     return
   }
 
+  // 先收起已有安排，新添加的安排默认展开。
+  collapseAllItems()
   addPlanItem(day, {
     timePeriod: 'MORNING',
     scenicSpotId: null,
@@ -276,6 +328,7 @@ function removeItem(day: PlanDay, itemIndex: number) {
   const item = day.items[itemIndex]
 
   if (item) {
+    collapsedItems.value.delete(item)
     scenicSearches.value.delete(item)
     // 清除搜索结果，并阻止未完成的请求重新写入。
     scenicSearchResults.value.delete(item)
@@ -445,7 +498,7 @@ async function loadScenicSearch(
 }
 
 /**
- * 将正式计划或 Redis 草稿填入同一套表单。
+ * 将正式计划或 Python 草稿填入同一套表单。
  * 复制每天和每项安排，避免编辑时直接修改原始响应。
  */
 function applyPlanToForm(plan: TravelPlanForm) {
@@ -493,6 +546,7 @@ function applyPlanToForm(plan: TravelPlanForm) {
       })),
     })),
   }
+  collapseAllItems()
 }
 
 async function loadPlan() {
@@ -501,17 +555,19 @@ async function loadPlan() {
       throw new Error('对话编号无效')
     }
 
-    // 每次进入或刷新都从后端读取 Redis 草稿。
-    const response = await getAiConversation(conversationId.value)
-    const conversation = response.data
-
-    if (!conversation.draft) {
-      throw new Error('当前对话没有草稿，请返回对话生成')
+    const id = conversationId.value
+    const { data: draft } = await getPlanDraft(id)
+    if (conversationId.value !== id) return
+    if (!draft || draft.thread_id !== id) {
+      const session = chat.sessions.get(id)
+      if (!draft && session && !session.isGenerating) session.draft = null
+      draftSnapshot.value = null
+      loadFailed.value = true
+      errorMessage.value = '当前会话没有可查看的草稿，请返回对话重新生成。'
+      return
     }
 
-    applyPlanToForm(conversation.draft)
-    draftUpdatedAt.value = conversation.updatedAt
-    savedDraftSnapshot.value = getDraftSnapshot()
+    applyDraft(draft)
     return
   }
 
@@ -531,8 +587,23 @@ async function loadPlan() {
   await generateDays()
 }
 
+function applyDraft(draft: PlanDraft) {
+  if (draft.thread_id !== conversationId.value) return
+  draftSnapshot.value = draft
+  applyPlanToForm({ ...draft.content, budget: Number(draft.content.budget) })
+  savedDraftSnapshot.value = getDraftSnapshot()
+  const session = chat.sessions.get(draft.thread_id)
+  if (session && !session.isGenerating) session.draft = draft
+}
+
+function draftError(error: unknown, fallback: string) {
+  return getApiErrorStatus(error) === 409
+    ? '草稿已更新，请先保留本地修改，再重新读取最新草稿。'
+    : getApiErrorMessage(error, fallback)
+}
+
 /**
- * 重新读取 Redis 中的最新草稿。
+ * 重新读取当前会话的最新草稿。
  * 有本地修改时先确认；读取失败时保留当前表单和快照。
  */
 async function reloadDraft() {
@@ -564,7 +635,9 @@ async function reloadDraft() {
 
   try {
     // 复用已有读取逻辑，同时更新表单、版本和保存快照。
+    if (loadFailed.value) await loadScenicSpots()
     await loadPlan()
+    if (!draftSnapshot.value) return
     loadFailed.value = false
     showSuccessToast('已读取最新草稿')
   } catch (error: unknown) {
@@ -578,6 +651,7 @@ async function reloadDraft() {
 }
 
 async function savePlan() {
+  if (draftBusy.value) return
   if (saving.value || generatingDays.value || loadFailed.value) {
     return
   }
@@ -622,7 +696,12 @@ async function savePlan() {
       return
     }
 
-    if (day.items.some((item) => !item.title.trim())) {
+    const untitledItem = day.items.find((item) => !item.title.trim())
+
+    if (untitledItem) {
+      selectedDayNumber.value = day.dayNumber
+      collapseAllItems()
+      collapsedItems.value.delete(untitledItem)
       errorMessage.value = `请填写第 ${day.dayNumber} 天所有安排的标题`
       return
     }
@@ -654,25 +733,13 @@ async function savePlan() {
 
   try {
     if (isAiDraft.value) {
-      if (!conversationId.value || !draftUpdatedAt.value) {
+      const draft = draftSnapshot.value
+      if (!draft || draft.thread_id !== conversationId.value || budget === null || draftBusy.value) {
         errorMessage.value = '请先重新读取草稿'
         return
       }
-
-      const response = await updateAiConversationDraft(
-        conversationId.value,
-        draftUpdatedAt.value,
-        payload,
-      )
-
-      if (!response.data.draft) {
-        throw new Error('保存响应中缺少草稿，请重新读取')
-      }
-
-      // 使用后端返回的规范化内容，并同步新版本。
-      applyPlanToForm(response.data.draft)
-      draftUpdatedAt.value = response.data.updatedAt
-      savedDraftSnapshot.value = getDraftSnapshot()
+      const response = await updatePlanDraft(draft, { ...payload, budget })
+      applyDraft(response.data)
       showSuccessToast('修改已保存到临时草稿，尚未保存为我的旅游计划')
 
       // 草稿保存到此结束，不继续执行 MySQL 创建和页面跳转。
@@ -687,18 +754,16 @@ async function savePlan() {
 
     await router.push({ name: 'my-plans' })
   } catch (error: unknown) {
-    errorMessage.value = getApiErrorMessage(
-      error,
-      '保存失败，请检查填写内容后重试',
-    )
+    errorMessage.value = isAiDraft.value
+      ? draftError(error, '草稿保存失败，请检查填写内容后重试')
+      : getApiErrorMessage(error, '保存失败，请检查填写内容后重试')
   } finally {
     saving.value = false
   }
 }
 
 /**
- * 将 Redis 中的当前草稿正式保存为旅游计划。
- * 只提交对话 ID 和版本，计划内容由后端读取。
+ * 正式保存前核对草稿版本，再复用手动创建接口。
  */
 async function saveDraftAsPlan() {
   if (
@@ -714,7 +779,7 @@ async function saveDraftAsPlan() {
   errorMessage.value = ''
   successMessage.value = ''
 
-  // 防止用户误以为尚未保存到 Redis 的表单内容也会正式保存。
+  // 防止用户误以为尚未保存到草稿的表单内容也会正式保存。
   if (hasUnsavedDraftChanges.value) {
     errorMessage.value = '请先点击“保存修改”，再保存为我的旅游计划。'
     return
@@ -726,9 +791,9 @@ async function saveDraftAsPlan() {
   }
 
   const id = conversationId.value
-  const version = draftUpdatedAt.value
+  const draft = draftSnapshot.value
 
-  if (!id || !version || savedDraftSnapshot.value === null) {
+  if (!draft || draft.thread_id !== id || draftBusy.value || savedDraftSnapshot.value === null) {
     errorMessage.value = '请先重新读取草稿。'
     return
   }
@@ -737,18 +802,39 @@ async function saveDraftAsPlan() {
   saving.value = true
 
   try {
-    const response = await saveAiConversationDraft(id, version)
+    // 两次请求之间可能发生退出登录或切换账号。
+    if (!checkDraftLogin() || !editorToken) return
+    const { data: latest } = await getPlanDraft(id)
+    if (!checkDraftLogin()) return
+    if (!latest || latest.thread_id !== id || latest.id !== draft.id || latest.version !== draft.version) {
+      errorMessage.value = '草稿已更新或删除，请重新读取后再保存。'
+      return
+    }
+    const content = latest.content
+    const response = await createTravelPlan({
+      ...content,
+      budget: Number(content.budget),
+      days: content.days.map(day => ({
+        ...day,
+        items: day.items.map(({ timePeriod, scenicSpotId, title, note, sortOrder }) =>
+          ({ timePeriod, scenicSpotId, title, note, sortOrder })),
+      })),
+    }, editorToken)
 
     savedDraftPlan.value = {
       conversationId: id,
-      updatedAt: version,
+      draftId: draft.id,
+      version: draft.version,
       planId: response.data.id,
     }
 
     showSuccessToast('已保存为我的旅游计划')
 
-    // 正式保存不修改 Redis 草稿，也不更新草稿版本或编辑快照。
   } catch (error: unknown) {
+    if (isCancel(error)) {
+      errorMessage.value = '登录状态已变化，请重新打开草稿'
+      return
+    }
     errorMessage.value =
       `${getApiErrorMessage(error, '正式保存失败')}。` +
       '若发生超时或网络中断，请先查看“我的旅游计划”，确认是否已保存。'
@@ -773,8 +859,8 @@ async function removeCurrentDraft() {
   }
 
   const id = conversationId.value
-  const version = draftUpdatedAt.value
-  if (!id || !version || savedDraftSnapshot.value === null) return
+  const draft = draftSnapshot.value
+  if (!draft || draft.thread_id !== id || draftBusy.value || savedDraftSnapshot.value === null) return
 
   // 确认期间也锁定表单，避免同时保存或重复点击删除。
   saving.value = true
@@ -796,17 +882,17 @@ async function removeCurrentDraft() {
 
     if (!confirmed) return
 
-    const response = await deleteAiConversationDraft(id, version)
-
-    // 删除成功后不再允许用旧表单保存，也不再提示未保存修改。
-    draftUpdatedAt.value = response.data.updatedAt
+    await deletePlanDraft(draft)
+    const session = chat.sessions.get(id)
+    if (session?.draft?.id === draft.id) session.draft = null
+    draftSnapshot.value = null
     savedDraftSnapshot.value = null
     loadFailed.value = true
     successMessage.value = '当前草稿已删除，可以返回对话继续咨询或重新生成。'
     deleted = true
   } catch (error: unknown) {
     // 删除失败时保留表单和快照，版本冲突时可重新读取。
-    errorMessage.value = getApiErrorMessage(
+    errorMessage.value = draftError(
       error,
       '删除草稿失败，请重新读取后重试。',
     )
@@ -907,42 +993,21 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="edit-page">
-    <header
-      class="editor-heading"
-      :class="{ 'editor-heading--plan': !isAiDraft }"
-    >
+  <main class="edit-page travel-plan-editor">
+    <header class="editor-heading editor-heading--plan">
       <button
         class="btn btn-accent-secondary"
         type="button"
         @click="backToPreviousPage"
       >
-        {{ isAiDraft ? '← 返回对话' : '← 返回我的计划' }}
+        <span aria-hidden="true">←</span>
+        <span>{{ isAiDraft ? '返回对话' : '返回我的计划' }}</span>
       </button>
 
       <div class="editor-title">
-        <span v-if="isAiDraft" class="editor-label editor-label--ai">
-          AI 行程 · 临时草稿
-        </span>
         <h1>{{ pageTitle }}</h1>
-        <p>
-          {{
-            isAiDraft
-              ? '先完善每日安排，再保存为我的旅游计划。'
-              : '从目的地到每日安排，按自己的节奏规划旅行。'
-          }}
-        </p>
+        <p>从目的地到每日安排，按自己的节奏规划旅行。</p>
       </div>
-
-      <button
-        v-if="isAiDraft"
-        class="btn btn-accent-secondary"
-        type="button"
-        :disabled="saving || generatingDays"
-        @click="reloadDraft"
-      >
-        重新读取草稿
-      </button>
     </header>
 
     <p v-if="loading" class="state-message">正在加载...</p>
@@ -956,16 +1021,16 @@ onUnmounted(() => {
         {{ successMessage }}
       </p>
 
-      <!-- 按钮放在表单外，即使首次加载失败，也能重试。 -->
+      <button v-if="loadFailed && isAiDraft" type="button" class="btn btn-secondary"
+        :disabled="draftBusy" @click="reloadDraft">重新读取草稿</button>
       <form
         v-if="!loadFailed"
-        class="plan-form"
         @submit.prevent="savePlan"
       >
         <!-- 保存期间禁用编辑，避免重复提交或修改正在提交的数据。 -->
         <fieldset
           class="form-fields"
-          :disabled="saving || generatingDays"
+          :disabled="saving || generatingDays || draftBusy"
         >
           <section class="form-section basic-info">
             <h2>基本信息</h2>
@@ -1062,8 +1127,21 @@ onUnmounted(() => {
 
             </div>
 
+            <nav class="day-switcher" aria-label="选择要编辑的日期">
+              <button
+                v-for="day in form.days"
+                :key="day.dayNumber"
+                type="button"
+                class="day-switcher-button"
+                :class="{ 'is-active': day.dayNumber === currentDayNumber }"
+                :aria-pressed="day.dayNumber === currentDayNumber"
+                @click="selectedDayNumber = day.dayNumber"
+              >
+                第 {{ day.dayNumber }} 天
+              </button>
+            </nav>
             <article
-              v-for="day in form.days"
+              v-for="day in visibleDays"
               :key="day.dayNumber"
               class="day-card"
             >
@@ -1096,6 +1174,7 @@ onUnmounted(() => {
                 v-for="(item, itemIndex) in day.items"
                 :key="itemIndex"
                 class="item-card"
+                :class="{ 'is-collapsed': collapsedItems.has(item) }"
                 :data-period="item.timePeriod"
               >
                 <div class="item-heading">
@@ -1105,11 +1184,23 @@ onUnmounted(() => {
                         option => option.value === item.timePeriod,
                       )?.label || '待安排'
                     }}
-                    <span>· 安排 {{ itemIndex + 1 }}</span>
+                    <span>· {{ item.title || `安排 ${itemIndex + 1}` }}</span>
                   </strong>
+                    <button
+                    type="button"
+                    class="btn btn-accent-secondary small-button"
+                    :aria-expanded="!collapsedItems.has(item)"
+                    @click="toggleItemCollapsed(item)"
+                  >
+                    {{ collapsedItems.has(item) ? '展开编辑' : '收起' }}
+                  </button>
                 </div>
 
-                <div class="item-row">
+                <div
+                  v-if="!collapsedItems.has(item)"
+                  class="item-editor"
+                >
+                  <div class="item-row">
                   <label>
                     时间段
                     <select
@@ -1144,11 +1235,12 @@ onUnmounted(() => {
                       >
 
                       <button
+                        v-if="item.scenicSpotId != null"
                         type="button"
                         class="btn btn-secondary"
                         @click="clearScenicSpot(item)"
                       >
-                        不关联景点
+                        取消关联
                       </button>
                     </div>
 
@@ -1271,12 +1363,8 @@ onUnmounted(() => {
                   </div>
                 </div>
 
-                <p class="association-hint">
-                  {{
-                    item.scenicSpotId !== null
-                      ? `已关联：${getScenicSpotName(item.scenicSpotId)}`
-                      : '未关联景点，可自由填写午餐、休息、交通等安排。'
-                  }}
+                <p v-if="item.scenicSpotId === null" class="association-hint">
+                  可自由填写午餐、休息、交通等安排。
                 </p>
 
                 <label>
@@ -1327,6 +1415,7 @@ onUnmounted(() => {
                     删除安排
                   </button>
                 </div>
+                </div><!-- item-editor -->
               </div>
 
               <button
@@ -1339,24 +1428,20 @@ onUnmounted(() => {
             </article>
           </section>
 
-          <aside v-if="isAiDraft" class="draft-notice">
-            <strong>临时草稿与正式计划分开保存</strong>
-            <p>
-              “保存修改”只更新当前草稿；
-              “保存为我的旅游计划”会将已保存的草稿创建为正式计划。
-            </p>
-            <p v-if="hasUnsavedDraftChanges" class="draft-unsaved">
-              当前有未保存修改，请先点击“保存修改”。
-            </p>
-          </aside>
-
+          <p v-if="isAiDraft" class="section-hint">
+            {{ hasUnsavedDraftChanges ? '有未保存的修改，请先保存修改。' : '保存修改只更新草稿，保存为我的旅游计划后可在我的计划中查看。' }}
+          </p>
           <div class="form-actions">
+            <button v-if="isAiDraft" type="button" class="btn btn-secondary" @click="reloadDraft">
+              重新读取草稿
+            </button>
             <button
+              v-if="!isAiDraft"
               class="btn btn-secondary"
               type="button"
               @click="backToPreviousPage"
             >
-              {{ isAiDraft ? '返回对话' : '取消' }}
+              取消
             </button>
 
             <button

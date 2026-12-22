@@ -154,16 +154,20 @@ textarea {
 }
 
 .item-card {
+  /* 时间段颜色只用于侧边线和标题。 */
+  --period-color: var(--color-accent);
   display: grid;
   gap: 0.75rem;
   margin: 0 0 1rem;
   padding: 1.125rem;
   border: 1px solid var(--color-border);
+  border-left: 3px solid var(--period-color);
   border-radius: 0.625rem;
   background: var(--color-surface-soft);
 }
 
 .item-heading {
+  align-items: flex-start;
   margin-bottom: 0.125rem;
 }
 
@@ -459,26 +463,20 @@ textarea {
   }
 }
 
-/* 时间段颜色只用于侧边线和标题，表单主体保持清爽。 */
-.item-card {
-  --period-color: var(--color-accent);
-  border-left: 3px solid var(--period-color);
-}
-
 .item-card[data-period='MORNING'] {
-  --period-color: var(--color-primary);
+  --period-color: var(--period-morning, var(--color-primary));
 }
 
 .item-card[data-period='NOON'] {
-  --period-color: var(--color-travel);
+  --period-color: var(--period-noon, var(--color-travel));
 }
 
 .item-card[data-period='AFTERNOON'] {
-  --period-color: var(--color-accent);
+  --period-color: var(--period-afternoon, var(--color-success));
 }
 
 .item-card[data-period='EVENING'] {
-  --period-color: var(--color-ai);
+  --period-color: var(--period-evening, var(--color-ai));
 }
 
 .period-heading {
@@ -492,71 +490,91 @@ textarea {
   font-weight: 400;
 }
 
-/* AI 专属说明使用淡紫色，与绿色保存按钮区分。 */
-.draft-notice {
-  padding: var(--space-4) var(--space-6);
-  border: 1px solid var(--color-ai-border);
-  border-radius: var(--radius-card);
-  background: var(--color-ai-soft);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-small);
-  line-height: 1.8;
-  overflow-wrap: anywhere;
-}
-
-.draft-notice strong {
-  color: var(--color-ai);
-  font-weight: 600;
-}
-
-.draft-notice p {
-  margin: var(--space-2) 0 0;
-}
-
-.draft-notice .draft-unsaved {
-  color: var(--color-ai);
-  font-weight: 600;
-}
-
 /* 长备注保留完整编辑能力，增加阅读间距。 */
 .basic-notes textarea {
   min-height: 120px;
   line-height: 1.75;
   padding: 0.75rem;
-  resize: vertical;
 }
 
-/* 普通计划页：返回入口轻量化，标题与内容左对齐。 */
+/* 紧凑的装饰页头：左侧文字清晰，右侧淡淡露出风景。 */
 .editor-heading--plan {
+  box-sizing: border-box;
+  min-height: 144px;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 0.75rem;
-  padding-bottom: 0;
-  border-bottom: 0;
-}
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  padding: 24px 28px;
+  border: none;
+  border-radius: var(--radius-card);
 
-.editor-heading--plan > .btn {
-  padding: 0.5rem 0.85rem;
-  border: 1px solid var(--color-accent-border-strong);
-  border-radius: 0.45rem;
-  background: var(--color-accent-soft);
-  box-shadow: none;
-  color: var(--color-accent-text);
-  font-size: var(--font-size-small);
-  font-weight: 600;
-}
-
-.editor-heading--plan > .btn:hover {
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent);
-  color: var(--color-accent-active);
+  background-color: #f6f8f7;
+  background-image:
+    linear-gradient(
+      90deg,
+      rgb(246 248 247 / 97%) 0%,
+      rgb(246 248 247 / 90%) 40%,
+      rgb(246 248 247 / 65%) 72%,
+      rgb(246 248 247 / 78%) 100%
+    ),
+    url('/images/travel-hero.jpg');
+  background-size: cover;
+  background-position: center;
 }
 
 .editor-heading--plan .editor-title {
-  flex: 0 0 100%;
+  order: 0;
+  flex: none;
+  min-width: 0;
+  width: 100%;
 }
 
 .editor-heading--plan .editor-title h1 {
-  margin: 0 0 0.5rem;
+  margin: 0 0 var(--space-1);
+}
+
+.editor-heading--plan > .btn {
+  flex-shrink: 0;
+  padding: var(--space-2) 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+}
+
+.editor-heading--plan > .btn:hover {
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-accent-active);
+  text-decoration: none;
+}
+
+/* 悬停时仅文字显示下划线，箭头保持干净。 */
+.editor-heading--plan > .btn:hover > span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.editor-heading--plan > .btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+}
+
+/* 窄屏页头减少留白。 */
+@media (max-width: 600px) {
+  .editor-heading--plan {
+    min-height: auto;
+    padding: 20px;
+    gap: var(--space-3);
+  }
+
 }
 
 /* 时间与预算统一为浅灰信息组。 */
@@ -573,16 +591,209 @@ textarea {
 }
 
 /* 标题使用少量品牌色。 */
-.basic-info > h2 {
+.basic-info > h2,
+.travel-plan-editor .section-title-row h2 {
   display: flex;
   align-items: center;
   gap: 0.65rem;
 }
 
-.basic-info > h2::before {
+.basic-info > h2::before,
+.travel-plan-editor .section-title-row h2::before {
   content: '';
   width: 4px;
   height: 1.1em;
   border-radius: 2px;
   background: var(--color-accent);
+}
+
+/* 白色面板与灰绿色底板区分内容层级。 */
+.travel-plan-editor {
+  --color-surface: #ffffff;
+  --color-surface-soft: #f1f2f4;
+  --color-control-background: #ffffff;
+  --color-border: #d5dfd9;
+  --color-border-strong: #c5d2ca;
+
+  /* 时间段仅通过标题与侧边线区分。 */
+  --period-morning: #52776b;
+  --period-noon: #927044;
+  --period-afternoon: #4d7487;
+  --period-evening: #756780;
+}
+
+.travel-plan-editor .form-section {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  background: var(--color-surface);
+}
+
+/* 每天作为浅色底板，弱化外框。 */
+.travel-plan-editor .day-card {
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+  border: none;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-soft);
+}
+
+/* 具体活动使用更明亮的面板，保留时间段侧边色线。 */
+.travel-plan-editor .item-card {
+  padding: var(--space-4);
+  gap: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+/* 当前日期与当天概述形成一个完整的头部。 */
+.travel-plan-editor .day-title {
+  padding-bottom: var(--space-3);
+}
+
+.travel-plan-editor .day-description {
+  margin: var(--space-4) 0;
+  line-height: 1.7;
+}
+
+/* 活动标题与编辑字段稍作区分。 */
+.travel-plan-editor .item-heading {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* 次要操作紧凑排列，避免占据过多高度。 */
+.travel-plan-editor .item-actions {
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+/* 去掉日期区域的额外底框，减少表单嵌套感。 */
+.travel-plan-editor .basic-info > .form-row {
+  padding: 0;
+  border: none;
+  background: none;
+  margin-bottom: var(--space-4);
+}
+
+/* 宽屏：左侧基本字段，右侧备注。 */
+@media (min-width: 1000px) {
+  .travel-plan-editor .basic-info {
+    grid-template-columns:
+      minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: var(--space-4) var(--space-6);
+  }
+
+  .travel-plan-editor .basic-info > h2 {
+    grid-column: 1 / -1;
+    margin-bottom: 0;
+  }
+
+  .travel-plan-editor .basic-info > label:not(.basic-notes) {
+    grid-row: 2;
+    margin-bottom: 0;
+  }
+
+  .travel-plan-editor .basic-info > .form-row {
+    grid-column: 1 / 3;
+    grid-row: 3;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-6);
+    margin-bottom: 0;
+  }
+
+  /* 预算单独占一行，保留加减按钮的操作空间。 */
+  .travel-plan-editor .basic-info > .form-row > label:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .travel-plan-editor .basic-info > .basic-notes {
+    grid-column: 3;
+    grid-row: 2 / 4;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+    margin: 0;
+    padding-left: var(--space-6);
+    border-left: 1px solid var(--color-border);
+  }
+
+  .travel-plan-editor .basic-notes textarea {
+    height: 100%;
+    min-height: 220px;
+  }
+}
+
+/* 天数多时只横向滚动导航，不把全部日期纵向展开。 */
+.day-switcher {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-x: auto;
+  margin-top: var(--space-6);
+  padding: var(--space-1) var(--space-1) var(--space-3);
+}
+
+.day-switcher-button {
+  flex: 0 0 auto;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.day-switcher-button:hover {
+  background: var(--color-accent-soft);
+}
+
+.day-switcher-button.is-active {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-primary);
+}
+
+.day-switcher-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* 保留原来编辑字段之间的间距。 */
+.item-editor {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.item-heading .period-heading {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-heading > button {
+  flex-shrink: 0;
+}
+
+/* 收起时只保留摘要，去掉底部分隔线和多余间距。 */
+.item-card.is-collapsed {
+  gap: 0;
+}
+
+.item-card.is-collapsed .item-heading {
+  align-items: center;
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+/* 说明与标题文字对齐，天数导航靠近说明。 */
+.travel-plan-editor .section-title-row .section-hint {
+  padding-left: calc(4px + 0.65rem);
+}
+
+.travel-plan-editor .day-switcher {
+  margin-top: var(--space-4);
 }

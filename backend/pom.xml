@@ -93,12 +93,6 @@
       <version>8.5.17</version>
     </dependency>
 
-    <!-- 保存 AI 对话上下文，使用字符串存储 JSON，并设置过期时间。 -->
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-data-redis</artifactId>
-    </dependency>
-
   </dependencies>
 
   <build>

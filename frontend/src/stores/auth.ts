@@ -1,3 +1,4 @@
+import { useChatStore } from './chat'
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import http from '../api/http'
@@ -64,6 +65,7 @@ export interface ChangePasswordForm {
  * 用户认证状态。
  */
 export const useAuthStore = defineStore('auth', () => {
+  const chat = useChatStore()
   const token = ref(localStorage.getItem('travel_token'))
 
   // 首次启动时，由后端验证 Token 并返回最新用户信息。
@@ -86,6 +88,8 @@ export const useAuthStore = defineStore('auth', () => {
     authVersion++
     restorePromise = null
 
+    // 新登录不能复用上一账号的会话或连接。
+    chat.reset()
     token.value = response.data.token
     user.value = response.data.user
 
@@ -140,7 +144,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   /**
    * 退出登录。
-   * 这里只清除浏览器中的 Token 和用户状态。
+   * 同时终止后台 AI 请求，清空当前用户的会话缓存。
    * 无状态 JWT 已经签发后，服务端不会因为这里的操作立即撤销它。
    */
   function logout() {
@@ -148,6 +152,7 @@ export const useAuthStore = defineStore('auth', () => {
     authVersion++
     restorePromise = null
 
+    chat.reset()
     token.value = null
     user.value = null
     localStorage.removeItem('travel_token')
