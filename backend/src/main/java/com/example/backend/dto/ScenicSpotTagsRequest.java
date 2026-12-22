@@ -1,8 +1,8 @@
 package com.example.backend.dto;
 
-import jakarta.validation.constraints.NotNull;
-
 import java.util.List;
+
+import jakarta.validation.constraints.NotNull;
 
 /**
  * 为景点重新绑定多个标签时的请求参数。

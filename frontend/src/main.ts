@@ -1,9 +1,11 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+
 import App from './App.vue'
 import router from './router'
 import { useAuthStore } from './stores/auth'
 import { setUnauthorizedHandler } from './api/http'
+
 import 'element-plus/dist/index.css'
 import './index.css'
 

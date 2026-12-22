@@ -1,4 +1,5 @@
 """旅游计划草稿的数据结构、请求及响应模型。"""
+
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal

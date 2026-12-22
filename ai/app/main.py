@@ -1,7 +1,9 @@
-
 import sys
 from contextlib import AsyncExitStack, asynccontextmanager
 
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.core.logging import configure_logging, get_logger
 from app.infra.mysql import check_mysql, close_mysql
@@ -10,11 +12,6 @@ from app.infra.checkpointer import init_checkpointer, close_checkpointer
 from app.modules.chat_thread.router import router as chat_thread_router
 from app.modules.chat_thread.cleanup import cleanup_deleted_user_threads
 from app.agents.travel_planner import init_travel_planner
-
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
-from fastapi.middleware.cors import CORSMiddleware
-
 from app.core.config import settings
 from app.core.exceptions import ApplicationError
 from app.modules.plan_draft.router import router as plan_draft_router

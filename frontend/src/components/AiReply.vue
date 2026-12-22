@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, h, type VNodeChild } from 'vue'
+
 import { parseBlocks } from '../utils/markdown'
 
 const props = defineProps<{ content: string }>()

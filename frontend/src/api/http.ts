@@ -1,4 +1,5 @@
 import axios, { AxiosError } from 'axios'
+
 import type { Result } from '../types/result'
 
 // 服务地址不包含 /api，具体路径由各接口提供。

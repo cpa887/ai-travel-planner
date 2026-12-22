@@ -1,11 +1,12 @@
 package com.example.backend.service;
 
-import com.example.backend.entity.ScenicSpot;
-import com.example.backend.exception.BusinessException;
-import com.example.backend.mapper.ScenicSpotMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+
+import com.example.backend.entity.ScenicSpot;
+import com.example.backend.exception.BusinessException;
+import com.example.backend.mapper.ScenicSpotMapper;
 
 /**
  * 景点公共查询服务，供景点管理和分类绑定等业务复用。

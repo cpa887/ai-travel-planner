@@ -1,16 +1,16 @@
 package com.example.backend.controller;
 
-import com.example.backend.common.Result;
-import com.example.backend.dto.LoginRequest;
-import com.example.backend.vo.LoginVO;
-import com.example.backend.dto.RegisterRequest;
-import com.example.backend.vo.UserInfoVO;
-import com.example.backend.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import com.example.backend.common.Result;
+import com.example.backend.dto.LoginRequest;
+import com.example.backend.dto.RegisterRequest;
+import com.example.backend.service.UserService;
+import com.example.backend.vo.LoginVO;
+import com.example.backend.vo.UserInfoVO;
 
 /**
  * 注册和登录相关接口。

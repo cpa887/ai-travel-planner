@@ -1,8 +1,9 @@
 package com.example.backend.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.example.backend.entity.AppUser;
 import org.apache.ibatis.annotations.Mapper;
+
+import com.example.backend.entity.AppUser;
 
 /**
  * 用户数据访问接口。

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+
 import { useAuthStore } from '../stores/auth'
 import { getApiErrorMessage } from '../utils/apiError'
 import AuthLayout from '../components/AuthLayout.vue'

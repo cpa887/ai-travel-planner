@@ -1,15 +1,16 @@
 package com.example.backend.controller;
 
-import com.example.backend.common.Result;
-import com.example.backend.dto.ChangePasswordRequest;
-import com.example.backend.vo.UserInfoVO;
-import com.example.backend.dto.UserProfileRequest;
-import com.example.backend.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+
+import com.example.backend.common.Result;
+import com.example.backend.dto.ChangePasswordRequest;
+import com.example.backend.dto.UserProfileRequest;
+import com.example.backend.service.UserService;
+import com.example.backend.vo.UserInfoVO;
 
 /**
  * 当前登录用户相关接口。

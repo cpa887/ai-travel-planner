@@ -1,4 +1,5 @@
 """从 ai/.env 和进程环境变量读取 AI 服务配置。"""
+
 from pathlib import Path
 
 from psycopg.conninfo import make_conninfo

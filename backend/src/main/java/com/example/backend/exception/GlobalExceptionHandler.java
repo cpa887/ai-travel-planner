@@ -1,6 +1,5 @@
 package com.example.backend.exception;
 
-import com.example.backend.common.Result;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -18,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import com.example.backend.common.Result;
 
 /**
  * 统一处理业务异常，避免接口直接返回默认的 HTML 错误页面。

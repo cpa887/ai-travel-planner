@@ -3,9 +3,10 @@ import { RouterLink, useRouter } from 'vue-router'
 import {
   ElAvatar,
   ElDropdown,
-  ElDropdownMenu,
   ElDropdownItem,
+  ElDropdownMenu,
 } from 'element-plus'
+
 import { useAuthStore } from '../stores/auth'
 
 // 默认退出到登录页；个人中心可保留返回首页的行为。

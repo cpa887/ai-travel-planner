@@ -1,6 +1,15 @@
 package com.example.backend.service.impl;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.example.backend.entity.ScenicCategory;
 import com.example.backend.entity.ScenicSpotCategory;
 import com.example.backend.entity.ScenicSpotTag;
@@ -13,14 +22,6 @@ import com.example.backend.mapper.ScenicTagMapper;
 import com.example.backend.service.ScenicCategoryService;
 import com.example.backend.service.ScenicSpotClassificationService;
 import com.example.backend.service.ScenicSpotQueryService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 
 /**
  * 景点分类和标签绑定业务服务。

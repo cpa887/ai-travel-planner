@@ -1,8 +1,8 @@
 package com.example.backend.service;
 
-import com.example.backend.vo.FavoriteScenicSpotVO;
-
 import java.util.List;
+
+import com.example.backend.vo.FavoriteScenicSpotVO;
 
 public interface FavoriteService {
 

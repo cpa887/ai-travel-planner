@@ -1,14 +1,15 @@
 package com.example.backend.controller;
 
-import com.example.backend.common.Result;
-import com.example.backend.vo.FavoriteScenicSpotVO;
-import com.example.backend.service.FavoriteService;
+import java.util.List;
+import java.util.Map;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-import java.util.Map;
+import com.example.backend.common.Result;
+import com.example.backend.service.FavoriteService;
+import com.example.backend.vo.FavoriteScenicSpotVO;
 
 /**
  * 景点收藏接口。

@@ -1,14 +1,15 @@
 package com.example.backend.controller;
 
-import com.example.backend.common.PaginationSupport;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
 import com.example.backend.common.PageResult;
+import com.example.backend.common.PaginationSupport;
 import com.example.backend.common.Result;
 import com.example.backend.dto.ScenicCategoryRequest;
 import com.example.backend.entity.ScenicCategory;
 import com.example.backend.service.ScenicCategoryService;
-import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
 
 /**
  * 管理员景点分类管理接口。

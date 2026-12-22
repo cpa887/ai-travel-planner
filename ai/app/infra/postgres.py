@@ -1,4 +1,5 @@
 """PostgreSQL 业务数据库的异步引擎与会话管理。"""
+
 from collections.abc import AsyncGenerator
 
 from sqlalchemy import text

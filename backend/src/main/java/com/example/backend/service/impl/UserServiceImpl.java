@@ -1,24 +1,15 @@
 package com.example.backend.service.impl;
 
-import org.springframework.beans.factory.annotation.Value;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.example.backend.common.PageResult;
-import com.example.backend.common.PaginationSupport;
-import com.example.backend.service.AvatarStorageService;
-import com.example.backend.service.UserService;
-import com.example.backend.util.TextNormalizer;
-import com.example.backend.dto.*;
-import com.example.backend.entity.AppUser;
-import com.example.backend.entity.TravelPlan;
-import com.example.backend.exception.BusinessException;
-import com.example.backend.mapper.AppUserMapper;
-import com.example.backend.mapper.TravelPlanMapper;
-import com.example.backend.vo.LoginVO;
-import com.example.backend.vo.UserInfoVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -32,9 +23,19 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.Objects;
+import com.example.backend.common.PageResult;
+import com.example.backend.common.PaginationSupport;
+import com.example.backend.dto.*;
+import com.example.backend.entity.AppUser;
+import com.example.backend.entity.TravelPlan;
+import com.example.backend.exception.BusinessException;
+import com.example.backend.mapper.AppUserMapper;
+import com.example.backend.mapper.TravelPlanMapper;
+import com.example.backend.service.AvatarStorageService;
+import com.example.backend.service.UserService;
+import com.example.backend.util.TextNormalizer;
+import com.example.backend.vo.LoginVO;
+import com.example.backend.vo.UserInfoVO;
 
 /**
  * 用户业务服务。

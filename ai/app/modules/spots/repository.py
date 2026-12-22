@@ -1,4 +1,5 @@
 """景点候选查询，只用 select + 绑定参数。"""
+
 from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 

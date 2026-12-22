@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
+
 import { confirmAction } from '../utils/confirm'
 import { useChatStore } from '../stores/chat'
 

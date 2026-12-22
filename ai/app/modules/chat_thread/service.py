@@ -4,13 +4,12 @@ from uuid import UUID
 
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph.state import CompiledStateGraph
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.chat_thread.schemas import (
     ChatHistoryResponse,
     ChatMessageResponse,
 )
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.logging import get_logger
 from app.modules.chat_thread.exceptions import (
     AgentUnavailableError,

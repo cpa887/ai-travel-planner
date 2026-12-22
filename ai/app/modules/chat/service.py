@@ -13,7 +13,6 @@ from app.modules.chat.schemas import ChatRequest
 from app.modules.plan_draft.schemas import PlanDraftResponse
 from app.modules.plan_draft.service import PlanDraftService
 from app.modules.chat_thread.repository import ChatThreadRepository
-
 from app.core.exceptions import ApplicationError
 from app.core.logging import get_logger
 

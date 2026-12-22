@@ -1,9 +1,9 @@
 package com.example.backend.service;
 
+import java.util.List;
+
 import com.example.backend.entity.ScenicCategory;
 import com.example.backend.entity.ScenicTag;
-
-import java.util.List;
 
 public interface ScenicSpotClassificationService {
 

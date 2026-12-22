@@ -1,9 +1,9 @@
 package com.example.backend.service;
 
+import java.util.List;
+
 import com.example.backend.dto.TravelPlanRequest;
 import com.example.backend.vo.TravelPlanVO;
-
-import java.util.List;
 
 public interface TravelPlanService {
 

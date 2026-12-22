@@ -1,4 +1,5 @@
 """在 ai 目录执行 uv run python -m scripts.check_checkpointer。"""
+
 import asyncio
 import sys
 from typing import TypedDict

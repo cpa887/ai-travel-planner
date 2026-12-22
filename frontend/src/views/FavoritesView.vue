@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+
 import AppHeader from '../components/AppHeader.vue'
 import PhotoCardBackground from '../components/PhotoCardBackground.vue'
 import {

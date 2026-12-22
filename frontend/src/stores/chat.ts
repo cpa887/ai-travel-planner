@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
+
 import { createChatThread, deleteChatThread, getChatHistory, listChatThreads, renameChatThread, type ChatMessage, type ChatThread } from '../api/chatThreads'
 import { getPlanDraft, type PlanDraft } from '../api/planDrafts'
 import { ChatStreamError, streamChat } from '../api/chatStream'

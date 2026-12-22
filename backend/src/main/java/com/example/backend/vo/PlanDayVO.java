@@ -1,9 +1,9 @@
 package com.example.backend.vo;
 
-import com.example.backend.entity.PlanDay;
-
 import java.time.LocalDate;
 import java.util.List;
+
+import com.example.backend.entity.PlanDay;
 
 /**
  * 某旅行计划的某日计划响应。

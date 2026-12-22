@@ -1,4 +1,5 @@
 """LangGraph PostgreSQL Checkpointer 及其专用连接池管理。"""
+
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool

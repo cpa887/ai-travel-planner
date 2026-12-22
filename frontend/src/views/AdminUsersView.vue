@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+
 import AdminLayout from '../components/AdminLayout.vue'
 import {
   deleteAdminUser,

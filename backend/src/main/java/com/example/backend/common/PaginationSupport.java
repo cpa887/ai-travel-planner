@@ -1,7 +1,8 @@
 package com.example.backend.common;
 
-import com.example.backend.exception.BusinessException;
 import org.springframework.http.HttpStatus;
+
+import com.example.backend.exception.BusinessException;
 
 /**
  * 分页公共规则。

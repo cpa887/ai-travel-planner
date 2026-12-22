@@ -1,25 +1,26 @@
 package com.example.backend.service.impl;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.example.backend.service.FavoriteService;
-import com.example.backend.service.ScenicSpotQueryService;
-import com.example.backend.service.UserService;
-import com.example.backend.vo.FavoriteScenicSpotVO;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
 import com.example.backend.entity.AppUser;
 import com.example.backend.entity.Favorite;
 import com.example.backend.entity.ScenicSpot;
 import com.example.backend.exception.BusinessException;
 import com.example.backend.mapper.FavoriteMapper;
 import com.example.backend.mapper.ScenicSpotMapper;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import com.example.backend.service.FavoriteService;
+import com.example.backend.service.ScenicSpotQueryService;
+import com.example.backend.service.UserService;
+import com.example.backend.vo.FavoriteScenicSpotVO;
 
 /**
  * 景点收藏业务服务。

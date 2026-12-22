@@ -3,8 +3,8 @@
 from uuid import UUID
 
 from sqlalchemy import delete, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.plan_draft.schemas import PlanDraftContent
 from app.modules.plan_draft.models import PlanDraft

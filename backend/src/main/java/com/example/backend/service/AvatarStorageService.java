@@ -1,5 +1,9 @@
 package com.example.backend.service;
 
+import java.io.InputStream;
+import java.util.Set;
+import java.util.UUID;
+
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
@@ -7,10 +11,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.io.InputStream;
-import java.util.Set;
-import java.util.UUID;
 
 /**
  * MinIO 头像文件存储服务。

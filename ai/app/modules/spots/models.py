@@ -1,4 +1,5 @@
 """景点相关的 5 张表，只映射本阶段查询用到的字段。"""
+
 from sqlalchemy import (
     BigInteger,
     ForeignKey,

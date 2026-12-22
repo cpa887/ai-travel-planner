@@ -1,12 +1,11 @@
 package com.example.backend.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.example.backend.entity.ScenicSpot;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
-
+import com.example.backend.entity.ScenicSpot;
 
 /**
  * 景点数据访问接口。

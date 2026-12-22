@@ -1,16 +1,17 @@
 package com.example.backend.controller;
 
+import java.util.List;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
 import com.example.backend.common.Result;
 import com.example.backend.dto.ScenicSpotCategoryRequest;
 import com.example.backend.dto.ScenicSpotTagsRequest;
 import com.example.backend.entity.ScenicCategory;
 import com.example.backend.entity.ScenicTag;
 import com.example.backend.service.ScenicSpotClassificationService;
-import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 /**
  * 管理员景点分类和标签绑定接口。

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+
 import AppHeader from '../components/AppHeader.vue'
 import {
+  useAuthStore,
   type ChangePasswordForm,
   type ProfileForm,
-  useAuthStore,
 } from '../stores/auth'
 import http from '../api/http'
 import MessageToast from '../components/MessageToast.vue'

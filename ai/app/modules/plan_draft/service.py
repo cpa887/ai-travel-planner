@@ -1,7 +1,8 @@
 """旅游计划草稿业务服务。"""
 
-from uuid import UUID
 from typing import Literal
+from uuid import UUID
+
 from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 

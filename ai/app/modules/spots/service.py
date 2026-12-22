@@ -1,4 +1,5 @@
 """景点查询服务：把 ORM 结果整理成 SpotBrief。"""
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.city import city_aliases

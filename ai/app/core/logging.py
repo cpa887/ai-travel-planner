@@ -1,4 +1,5 @@
 """AI 服务统一日志配置。"""
+
 import logging
 import sys
 

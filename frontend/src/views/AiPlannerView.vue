@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+
 import AiReply from '../components/AiReply.vue'
 import ChatSidebar from '../components/ChatSidebar.vue'
 import { useAuthStore } from '../stores/auth'

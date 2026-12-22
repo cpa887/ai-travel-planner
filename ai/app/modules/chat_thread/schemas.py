@@ -1,10 +1,10 @@
 """AI 会话管理请求及响应模型。"""
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import ConfigDict, Field
-from typing import Literal
 
 from app.common.schemas import BaseSchema
 

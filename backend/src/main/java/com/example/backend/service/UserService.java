@@ -1,11 +1,12 @@
 package com.example.backend.service;
 
+import org.springframework.web.multipart.MultipartFile;
+
 import com.example.backend.common.PageResult;
 import com.example.backend.dto.*;
 import com.example.backend.entity.AppUser;
 import com.example.backend.vo.LoginVO;
 import com.example.backend.vo.UserInfoVO;
-import org.springframework.web.multipart.MultipartFile;
 
 public interface UserService {
 

@@ -1,4 +1,5 @@
 """景点模块的数据结构，只暴露提示词需要的字段。"""
+
 from typing import Annotated
 
 from pydantic import ConfigDict, Field

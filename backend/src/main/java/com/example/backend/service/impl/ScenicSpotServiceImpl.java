@@ -1,22 +1,23 @@
 package com.example.backend.service.impl;
 
+import java.util.List;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.example.backend.common.PaginationSupport;
-import com.example.backend.service.*;
-import com.example.backend.util.TextNormalizer;
-import com.example.backend.util.CityNameNormalizer;
-import com.example.backend.common.PageResult;
-import com.example.backend.dto.ScenicSpotRequest;
-import com.example.backend.entity.*;
-import com.example.backend.exception.BusinessException;
-import com.example.backend.mapper.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import com.example.backend.common.PageResult;
+import com.example.backend.common.PaginationSupport;
+import com.example.backend.dto.ScenicSpotRequest;
+import com.example.backend.entity.*;
+import com.example.backend.exception.BusinessException;
+import com.example.backend.mapper.*;
+import com.example.backend.service.*;
+import com.example.backend.util.CityNameNormalizer;
+import com.example.backend.util.TextNormalizer;
 
 /**
  * 景点业务服务。

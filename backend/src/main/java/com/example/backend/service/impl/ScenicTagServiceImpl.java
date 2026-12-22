@@ -1,7 +1,14 @@
 package com.example.backend.service.impl;
 
+import java.util.List;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.example.backend.common.PageResult;
 import com.example.backend.common.PaginationSupport;
 import com.example.backend.dto.ScenicTagRequest;
@@ -12,11 +19,6 @@ import com.example.backend.mapper.ScenicSpotTagMapper;
 import com.example.backend.mapper.ScenicTagMapper;
 import com.example.backend.service.ScenicTagService;
 import com.example.backend.util.TextNormalizer;
-import java.util.List;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 景点标签业务服务。

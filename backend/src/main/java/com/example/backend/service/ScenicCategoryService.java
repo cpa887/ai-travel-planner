@@ -1,10 +1,10 @@
 package com.example.backend.service;
 
+import java.util.List;
+
 import com.example.backend.common.PageResult;
 import com.example.backend.dto.ScenicCategoryRequest;
 import com.example.backend.entity.ScenicCategory;
-
-import java.util.List;
 
 public interface ScenicCategoryService {
 

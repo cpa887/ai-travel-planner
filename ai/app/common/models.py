@@ -1,4 +1,5 @@
 """数据库模型基类与公共时间戳字段。"""
+
 from datetime import datetime
 
 from sqlalchemy import DateTime, func

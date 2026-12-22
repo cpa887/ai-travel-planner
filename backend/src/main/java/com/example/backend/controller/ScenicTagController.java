@@ -1,15 +1,16 @@
 package com.example.backend.controller;
 
-import com.example.backend.common.Result;
-import com.example.backend.entity.ScenicTag;
-import com.example.backend.service.ScenicTagService;
+import java.util.List;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
+import com.example.backend.common.Result;
+import com.example.backend.entity.ScenicTag;
+import com.example.backend.service.ScenicTagService;
 
 /**
  * 用户端景点标签接口。

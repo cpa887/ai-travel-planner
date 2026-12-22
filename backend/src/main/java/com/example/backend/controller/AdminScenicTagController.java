@@ -1,15 +1,15 @@
 package com.example.backend.controller;
 
-import com.example.backend.common.PaginationSupport;
-import com.example.backend.common.PageResult;
-import com.example.backend.common.Result;
-import com.example.backend.dto.ScenicTagRequest;
-import com.example.backend.entity.ScenicTag;
-import com.example.backend.service.ScenicTagService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import com.example.backend.common.PageResult;
+import com.example.backend.common.PaginationSupport;
+import com.example.backend.common.Result;
+import com.example.backend.dto.ScenicTagRequest;
+import com.example.backend.entity.ScenicTag;
+import com.example.backend.service.ScenicTagService;
 
 /**
  * 管理员景点标签管理接口。

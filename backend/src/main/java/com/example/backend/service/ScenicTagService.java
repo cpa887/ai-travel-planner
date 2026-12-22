@@ -1,10 +1,10 @@
 package com.example.backend.service;
 
+import java.util.List;
+
 import com.example.backend.common.PageResult;
 import com.example.backend.dto.ScenicTagRequest;
 import com.example.backend.entity.ScenicTag;
-
-import java.util.List;
 
 /**
  * 景点标签业务接口。

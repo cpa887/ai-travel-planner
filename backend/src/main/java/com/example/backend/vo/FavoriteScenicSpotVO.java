@@ -1,8 +1,8 @@
 package com.example.backend.vo;
 
-import com.example.backend.entity.ScenicSpot;
-
 import java.time.LocalDateTime;
+
+import com.example.backend.entity.ScenicSpot;
 
 /**
  * 当前用户的景点收藏列表返回对象。
